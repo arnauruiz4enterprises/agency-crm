@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Eleve">
+<script>function setAppMeta(){if(!/^\/app\//.test(location.pathname))return;var m=document.querySelector('link[rel=manifest]');if(m&&m.getAttribute('href')!=='/app.webmanifest')m.setAttribute('href','/app.webmanifest');var t=document.querySelector('meta[name=apple-mobile-web-app-title]');if(t)t.setAttribute('content','Model App');document.title='Model App'}setAppMeta()</script>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -575,36 +576,41 @@ button,.fbtn,input,select,textarea{border-radius:var(--radius)}
 
 /* ===== Guía «Instalar la app» ===== */
 body.guide-on>*:not(#guide){display:none!important}
-#guide{position:fixed;inset:0;z-index:100;overflow:auto;background:#faf7f5;color:#1e1a2b;font:15px/1.5 var(--font);color-scheme:light}
-#guide .ig-wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
-#guide .ig-hero{background:radial-gradient(120% 140% at 100% 0%,#db5a8259 0%,#db5a8200 55%),#1e1a2b;color:#fff;border-radius:24px;padding:22px;display:flex;gap:14px;align-items:center}
-#guide .ig-hero h1{font-size:21px;margin:0;line-height:1.2}
-#guide .ig-hero p{margin:4px 0 0;color:#ffffffb3;font-size:14px}
-#guide .ig-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1ebe9;border-radius:999px;padding:4px;margin:18px 0 6px}
-#guide .ig-tabs button{border:none;border-radius:999px;padding:10px;font-weight:600;color:#6b6478;background:none}
-#guide .ig-tabs button.on{background:#fff;color:#1e1a2b;box-shadow:0 2px 8px #1e1a2b1a}
-#guide .ig-step{background:#fff;border-radius:20px;padding:16px;margin-top:14px;box-shadow:0 1px 2px #1e1a2b0a,0 8px 24px #1e1a2b0f;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
-#guide .ig-num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;font-weight:700;font-size:14px;margin-bottom:6px}
-#guide .ig-step b{display:block;font-size:16px}
-#guide .ig-step span.t{color:#6b6478;font-size:14px}
-#guide .ig-phone{width:150px;height:300px;border-radius:26px;border:6px solid #1e1a2b;background:#fff;position:relative;overflow:hidden;font-size:9px;color:#1e1a2b}
-#guide .ig-url{margin:10px 8px 0;background:#f1edf3;border-radius:8px;padding:5px 6px;text-align:center;color:#6b6478;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#guide .ig-page{margin:10px 10px 0;display:grid;gap:6px}
-#guide .ig-page i{display:block;height:10px;border-radius:5px;background:#efe8e6}
-#guide .ig-bar{position:absolute;left:0;right:0;bottom:0;height:40px;background:#f7f4f6;border-top:1px solid #ebe4e8;display:flex;justify-content:space-around;align-items:center;color:#8a8396;font-size:14px}
-#guide .ig-hl{outline:3px solid #db5a82;outline-offset:2px;border-radius:8px;box-shadow:0 0 0 7px #db5a8233;color:#db5a82!important;background:#fff}
-#guide .ig-sheet{position:absolute;left:0;right:0;bottom:0;background:#f4f1f4;border-radius:16px 16px 0 0;padding:10px 8px;display:grid;gap:5px}
-#guide .ig-row{background:#fff;border-radius:8px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center}
-#guide .ig-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
-#guide .ig-home{position:absolute;inset:0;background:linear-gradient(160deg,#2a2240,#5b3a5e 55%,#e0838f);padding:30px 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;align-content:start}
-#guide .ig-app{display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-size:8px}
-#guide .ig-app i{width:28px;height:28px;border-radius:8px;background:#ffffff40;display:block}
-#guide .ig-menu{position:absolute;right:6px;top:30px;width:118px;background:#fff;border-radius:8px;box-shadow:0 6px 18px #0003;padding:4px 0}
-#guide .ig-menu div{padding:6px 8px}
-#guide .ig-dlg{position:absolute;left:10px;right:10px;top:90px;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0004;padding:10px}
-#guide .ig-done{text-align:center;margin-top:20px}
-#guide .ig-btn{display:inline-block;border:none;border-radius:999px;padding:13px 22px;background:#1e1a2b;color:#fff;font-weight:600;text-decoration:none}
-@media (max-width:420px){#guide .ig-step{grid-template-columns:1fr}#guide .ig-phone{margin:0 auto}}
+#guide{position:fixed;inset:0;z-index:100;overflow:auto}
+.ig-root{background:#faf7f5;color:#1e1a2b;font:15px/1.5 var(--font);color-scheme:light}
+.ig-inapp{border-radius:22px;overflow:hidden;margin:0 -4px}
+.ig-inapp .ig-wrap{padding:12px 10px 18px}
+.ma-tutv{border-radius:18px;overflow:hidden;background:#000;aspect-ratio:9/16;max-height:70vh;margin:0 auto;width:100%;max-width:420px}
+.ma-tutv iframe,.ma-tutv video{width:100%;height:100%;border:0;display:block}
+.ig-root .ig-wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
+.ig-root .ig-hero{background:radial-gradient(120% 140% at 100% 0%,#db5a8259 0%,#db5a8200 55%),#1e1a2b;color:#fff;border-radius:24px;padding:22px;display:flex;gap:14px;align-items:center}
+.ig-root .ig-hero h1{font-size:21px;margin:0;line-height:1.2}
+.ig-root .ig-hero p{margin:4px 0 0;color:#ffffffb3;font-size:14px}
+.ig-root .ig-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1ebe9;border-radius:999px;padding:4px;margin:18px 0 6px}
+.ig-root .ig-tabs button{border:none;border-radius:999px;padding:10px;font-weight:600;color:#6b6478;background:none}
+.ig-root .ig-tabs button.on{background:#fff;color:#1e1a2b;box-shadow:0 2px 8px #1e1a2b1a}
+.ig-root .ig-step{background:#fff;border-radius:20px;padding:16px;margin-top:14px;box-shadow:0 1px 2px #1e1a2b0a,0 8px 24px #1e1a2b0f;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.ig-root .ig-num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;font-weight:700;font-size:14px;margin-bottom:6px}
+.ig-root .ig-step b{display:block;font-size:16px}
+.ig-root .ig-step span.t{color:#6b6478;font-size:14px}
+.ig-root .ig-phone{width:150px;height:300px;border-radius:26px;border:6px solid #1e1a2b;background:#fff;position:relative;overflow:hidden;font-size:9px;color:#1e1a2b}
+.ig-root .ig-url{margin:10px 8px 0;background:#f1edf3;border-radius:8px;padding:5px 6px;text-align:center;color:#6b6478;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ig-root .ig-page{margin:10px 10px 0;display:grid;gap:6px}
+.ig-root .ig-page i{display:block;height:10px;border-radius:5px;background:#efe8e6}
+.ig-root .ig-bar{position:absolute;left:0;right:0;bottom:0;height:40px;background:#f7f4f6;border-top:1px solid #ebe4e8;display:flex;justify-content:space-around;align-items:center;color:#8a8396;font-size:14px}
+.ig-root .ig-hl{outline:3px solid #db5a82;outline-offset:2px;border-radius:8px;box-shadow:0 0 0 7px #db5a8233;color:#db5a82!important;background:#fff}
+.ig-root .ig-sheet{position:absolute;left:0;right:0;bottom:0;background:#f4f1f4;border-radius:16px 16px 0 0;padding:10px 8px;display:grid;gap:5px}
+.ig-root .ig-row{background:#fff;border-radius:8px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center}
+.ig-root .ig-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.ig-root .ig-home{position:absolute;inset:0;background:linear-gradient(160deg,#2a2240,#5b3a5e 55%,#e0838f);padding:30px 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;align-content:start}
+.ig-root .ig-app{display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-size:8px}
+.ig-root .ig-app i{width:28px;height:28px;border-radius:8px;background:#ffffff40;display:block}
+.ig-root .ig-menu{position:absolute;right:6px;top:30px;width:118px;background:#fff;border-radius:8px;box-shadow:0 6px 18px #0003;padding:4px 0}
+.ig-root .ig-menu div{padding:6px 8px}
+.ig-root .ig-dlg{position:absolute;left:10px;right:10px;top:90px;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0004;padding:10px}
+.ig-root .ig-done{text-align:center;margin-top:20px}
+.ig-root .ig-btn{display:inline-block;border:none;border-radius:999px;padding:13px 22px;background:#1e1a2b;color:#fff;font-weight:600;text-decoration:none}
+@media (max-width:420px){.ig-root .ig-step{grid-template-columns:1fr}.ig-root .ig-phone{margin:0 auto}}
 .cred-row{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;align-items:center;margin:8px 0}
 .cred-row label{color:var(--text2);font-size:12px}
 .cred-val{display:flex;gap:6px;align-items:center}
@@ -2405,6 +2411,13 @@ function refEmbed(u){try{const x=new URL(u);const host=x.hostname.replace(/^www\
   if(/(^|\.)youtube\.com$/.test(host)){const id=x.searchParams.get('v')||((m=p.match(/\/(shorts|embed|live)\/([A-Za-z0-9_-]{6,})/))&&m[2]);if(id)return {src:'https://www.youtube.com/embed/'+id,app:'YouTube'}}
   if(host==='youtu.be'&&(m=p.match(/^\/([A-Za-z0-9_-]{6,})/)))return {src:'https://www.youtube.com/embed/'+m[1],app:'YouTube'};
   }catch(e){}return null}
+function tutEmbed(u){const R=refEmbed(u);if(R)return R;try{const x=new URL(u);const host=x.hostname.replace(/^www\./,'');let m;
+  if(host==='drive.google.com'&&(m=x.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/)))return {src:'https://drive.google.com/file/d/'+m[1]+'/preview',app:'Drive'};
+  if(host==='drive.google.com'&&x.searchParams.get('id'))return {src:'https://drive.google.com/file/d/'+x.searchParams.get('id')+'/preview',app:'Drive'};
+  if(/(^|\.)loom\.com$/.test(host)&&(m=x.pathname.match(/\/(share|embed)\/([A-Za-z0-9]+)/)))return {src:'https://www.loom.com/embed/'+m[2],app:'Loom'};
+  if(/(^|\.)vimeo\.com$/.test(host)&&(m=x.pathname.match(/\/(\d+)/)))return {src:'https://player.vimeo.com/video/'+m[1],app:'Vimeo'};
+  if(/\.(mp4|mov|webm|m4v)(\?|$)/i.test(x.pathname))return {src:u,video:true,app:'vídeo'};
+  }catch(e){}return null}
 function refBox(r,compact){const u=r.reference_link;if(!u)return null;const E=refEmbed(u);
   return h('div',{class:compact?'ma-refc':'ma-box'},h('div',{class:'ma-k'},'Video de referencia'),h('a',{class:'ma-btn',href:u,target:'_blank',rel:'noopener'},E?'▶ Ver en '+E.app+' ↗':'▶ Abrir referencia ↗'))}
 function maUploadBox(r,m){const pending=PENDING.includes(r.status);const R=rawState(r);const U=(ma.up[r.id]=ma.up[r.id]||[]);const box=h('div',{class:'ma-box ma-upbox'});
@@ -2461,7 +2474,7 @@ function modelApp(v){
       const NA=list.filter(toFix).length;g.append(h('button',{type:'button',class:'ma-card',style:'--c:'+p.color,onclick:()=>maNav({screen:'list',plat:p.id,tab:'past',f:{}})},h('div',{class:'ma-badges'},NA?h('span',{class:'ma-badge'},NA+' a corregir'):null,L?h('span',{class:'ma-badge'},L+' atrasados'):null,F?h('span',{class:'ma-badge f'},F+' futuros'):null),h('div',{class:'ma-ico'},p.icon),h('div',{class:'t'},p.label),h('div',{class:'n'},list.length),h('div',{class:'s'},list.length+' pendientes')))});
     w.append(g);
     if(!pend.length)w.append(h('p',{class:'ma-note'},'Sin contenido pendiente. Aparece aquí cuando en el CRM una tarea pasa a "Instructions Added".'));
-    w.append(h('div',{class:'ma-h'},'Tutoriales'),h('button',{type:'button',class:'ma-row',onclick:()=>{location.hash='instalar'}},'📲  Instalar la app en el móvil',h('span',{class:'ar'},'›')),h('div',{style:'height:10px'}),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'tutorials'})},'🎓  Tutoriales',h('span',{class:'ar'},'›')),
+    w.append(h('div',{class:'ma-h'},'Tutoriales'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'tutorials'})},'🎓  Tutoriales',h('span',{class:'ar'},'›')),
       h('div',{class:'ma-h'},'Mis propuestas'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'proposals'})},'✨  Mis Propuestas',h('span',{class:'ar'},'›')));
     root.append(h('button',{type:'button',class:'ma-fab',onclick:()=>{ma.extra={step:1};rerender()}},'✨ Contenido Extra'));
   }else if(ma.screen==='list'){
@@ -2504,7 +2517,16 @@ function modelApp(v){
     const tut=rows('tutorials').sort((a,b)=>(+a.order||0)-(+b.order||0));
     root.append(top(back(()=>maNav({screen:'home'})),'Tutoriales'),w);w.append(h('div',{style:'height:14px'}));
     if(!tut.length)w.append(h('div',{class:'ma-empty'},'Todavía no hay tutoriales.'));
-    tut.forEach(t=>{const ext=t.url&&/^https?:/i.test(t.url);w.append(h(t.url?'a':'div',{class:'ma-item',style:'--c:var(--ma-gold1)',href:t.url||null,target:ext?'_blank':null,rel:ext?'noopener':null},h('div',{class:'top'},h('div',{class:'ma-ico',style:'--c:var(--ma-navy);color:#fff'},'▶'),h('div',{style:'min-width:0'},h('b',null,t.name||'Tutorial'),t.description?h('div',{style:'font-size:12px;color:var(--ma-sub)'},t.description):null))))});
+    tut.forEach(t=>{w.append(h('button',{type:'button',class:'ma-item',style:'--c:var(--ma-gold1);width:100%;text-align:left;font:inherit;color:inherit',onclick:()=>maNav({screen:'tut',tut:t.id})},h('div',{class:'top'},h('div',{class:'ma-ico',style:'--c:var(--ma-navy);color:#fff'},'▶'),h('div',{style:'min-width:0;flex:1'},h('b',null,t.name||'Tutorial'),t.description?h('div',{style:'font-size:12px;color:var(--ma-sub)'},t.description):null),h('span',{class:'ar',style:'color:var(--ma-sub)'},'›'))))});
+  }else if(ma.screen==='tut'){
+    const t=rows('tutorials').find(x=>x.id===ma.tut);
+    root.append(top(back(()=>maNav({screen:'tutorials'})),'Tutorial'),w);w.append(h('div',{style:'height:14px'}));
+    if(!t)w.append(h('div',{class:'ma-empty'},'Este tutorial ya no existe.'));
+    else{const u=String(t.url||'').trim();w.append(h('div',{class:'ma-h',style:'margin-top:0'},t.name||'Tutorial'));if(t.description&&u!=='#instalar')w.append(h('p',{class:'ma-note',style:'margin-top:0'},t.description));
+      if(u==='#instalar'){const box=h('div',{class:'ig-root ig-inapp'});guideInto(box);w.append(box)}
+      else if(u){const E=tutEmbed(u);if(E)w.append(h('div',{class:'ma-tutv'},E.video?h('video',{src:E.src,controls:true,playsinline:true,preload:'metadata'}):h('iframe',{src:E.src,allow:'autoplay; encrypted-media; picture-in-picture; fullscreen',allowfullscreen:true,loading:'lazy',title:t.name||'Tutorial'})));
+        w.append(h('a',{class:'ma-btn',href:u,target:'_blank',rel:'noopener',style:'margin-top:12px'},E?'Abrir fuera de la app ↗':'▶ Abrir tutorial ↗'))}
+      w.append(h('button',{type:'button',class:'ma-row',style:'margin-top:16px',onclick:()=>maNav({screen:'tutorials'})},'‹  Volver a Tutoriales',h('span',{class:'ar'},'')))}
   }else if(ma.screen==='proposals'){
     const pr=mine('proposals').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||String(b.name||'').localeCompare(String(a.name||''),undefined,{numeric:true}));
     root.append(top(back(()=>maNav({screen:'home'})),'Mis Propuestas'),w);w.append(h('div',{style:'height:14px'}));
@@ -2774,7 +2796,7 @@ const crmLink=()=>location.origin+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
-  if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}}
+  if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}try{setAppMeta()}catch(e){}}
   else if(APP_SLUG){const mm=rows('models').find(x=>mSlug(x)===APP_SLUG);if(mm)st.model=mm.id;st.route='modelapp'}
   document.body.classList.toggle('appmode',!!APP_SLUG||S.role==='model');
   if(S.loaded&&!S.synced&&S.role!=='model'&&S.d.variations){S.synced=true;setTimeout(syncAllVars,0);setTimeout(()=>{previewSweep().then(r=>{if(r&&r.files)toast('Storage: '+r.files+' archivo'+(r.files===1?'':'s')+' pasado'+(r.files===1?'':'s')+' a Dropbox ('+fmtSize(r.bytes)+' liberados)')}).catch(()=>{});thumbSweep().catch(()=>{})},6000)}
@@ -2803,31 +2825,32 @@ $('#setBtn').addEventListener('click',settingsModal);
 
 /* ---------- guía pública: instalar la app en el móvil (#instalar) ---------- */
 function guideCheck(){const g=$('#guide');if(location.hash==='#instalar'&&((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}if(location.hash!=='#instalar'){if(g)g.remove();document.body.classList.remove('guide-on');return false}showGuide();return true}
-function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide');if(!g){g=h('div',{id:'guide',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}
+function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide');if(!g){g=h('div',{id:'guide',class:'ig-root',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}guideInto(g,os)}
+function guideInto(g,os){const inApp=g.id!=='guide';const APPN=/^\/app\//.test(location.pathname)?'Model App':'Eleve';
   os=os||(/android/i.test(navigator.userAgent)?'and':'ios');
   const ico=()=>h('span',{class:'ig-ico'},'E');
   const phone=(...k)=>h('div',{class:'ig-phone','aria-hidden':'true'},...k);
   const page=()=>h('div',{class:'ig-page'},h('i',{style:'width:60%'}),h('i'),h('i',{style:'width:80%'}),h('i',{style:'height:40px'}),h('i',{style:'width:70%'}));
   const shareSvg='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
   const share=hl=>{const e=h('span',{class:hl?'ig-hl':'',style:'display:inline-grid;place-items:center;width:26px;height:26px'});e.innerHTML=shareSvg;return e};
-  const home=()=>h('div',{class:'ig-home'},...Array.from({length:5},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),'Eleve'));
+  const home=()=>h('div',{class:'ig-home'},...Array.from({length:5},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),APPN));
   const step=(n,title,text,img)=>h('div',{class:'ig-step'},h('div',null,h('span',{class:'ig-num'},n),h('b',null,title),h('span',{class:'t'},text)),img);
   const ios=[
     step(1,'Abre tu enlace en Safari','El enlace que te ha pasado tu agencia. Tiene que ser Safari: desde otras apps (Instagram, WhatsApp…) toca «Abrir en Safari».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(false),'▢','⧉'))),
     step(2,'Toca el botón Compartir','Es el cuadrado con la flecha hacia arriba, abajo en el centro (o arriba a la derecha).',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(true),'▢','⧉'))),
     step(3,'«Añadir a pantalla de inicio»','Desliza hacia abajo en el menú hasta verla y tócala.',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-sheet'},...[['Copiar','⧉'],['Añadir a favoritos','☆'],['Añadir a pantalla de inicio','⊞',1],['Buscar en la página','⌕']].map(([t,i,hl])=>h('div',{class:'ig-row'+(hl?' ig-hl':'')},h('span',null,t),h('span',null,i)))))),
-    step(4,'Toca «Añadir»','Arriba a la derecha. Deja el nombre «Eleve».',phone(h('div',{style:'display:flex;justify-content:space-between;align-items:center;padding:12px 8px 8px;font-weight:600'},h('span',{style:'color:#3d6fe0;font-weight:400'},'Cancelar'),'Añadir a inicio',h('span',{class:'ig-hl',style:'padding:2px 5px'},'Añadir')),h('div',{style:'display:flex;gap:8px;align-items:center;margin:8px;background:#f4f1f4;border-radius:10px;padding:8px'},ico(),h('div',null,h('div',{style:'font-weight:600'},'Eleve'),h('div',{style:'color:#8a8396'},location.host)))))];
+    step(4,'Toca «Añadir»','Arriba a la derecha. Deja el nombre «'+APPN+'».',phone(h('div',{style:'display:flex;justify-content:space-between;align-items:center;padding:12px 8px 8px;font-weight:600'},h('span',{style:'color:#3d6fe0;font-weight:400'},'Cancelar'),'Añadir a inicio',h('span',{class:'ig-hl',style:'padding:2px 5px'},'Añadir')),h('div',{style:'display:flex;gap:8px;align-items:center;margin:8px;background:#f4f1f4;border-radius:10px;padding:8px'},ico(),h('div',null,h('div',{style:'font-weight:600'},APPN),h('div',{style:'color:#8a8396'},location.host)))))];
   const and=[
     step(1,'Abre tu enlace en Chrome','El enlace que te ha pasado tu agencia. Tiene que ser Chrome: desde otras apps toca «Abrir en Chrome».',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{style:'font-size:14px;padding:0 4px'},'⋮')),page())),
     step(2,'Toca los tres puntos ⋮','Arriba a la derecha.',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{class:'ig-hl',style:'font-size:14px;padding:0 6px'},'⋮')),page())),
     step(3,'«Añadir a pantalla de inicio»','Puede llamarse también «Instalar aplicación».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-menu'},h('div',null,'Nueva pestaña'),h('div',null,'Historial'),h('div',{class:'ig-hl'},'Añadir a pantalla de inicio'),h('div',null,'Compartir…')))),
-    step(4,'Toca «Añadir» (o «Instalar»)','Si te pregunta dónde ponerla, elige «Añadir automáticamente».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-dlg'},h('div',{style:'font-weight:600;margin-bottom:8px'},'Añadir a pantalla de inicio'),h('div',{style:'display:flex;gap:8px;align-items:center'},ico(),'Eleve'),h('div',{style:'display:flex;justify-content:flex-end;gap:10px;margin-top:10px'},h('span',{style:'color:#8a8396'},'Cancelar'),h('span',{class:'ig-hl',style:'padding:2px 6px'},'Añadir')))))];
-  const tabs=h('div',{class:'ig-tabs',role:'tablist'},h('button',{type:'button',role:'tab','aria-selected':String(os==='ios'),class:os==='ios'?'on':'',onclick:()=>showGuide('ios')},' iPhone'),h('button',{type:'button',role:'tab','aria-selected':String(os==='and'),class:os==='and'?'on':'',onclick:()=>showGuide('and')},'Android'));
+    step(4,'Toca «Añadir» (o «Instalar»)','Si te pregunta dónde ponerla, elige «Añadir automáticamente».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-dlg'},h('div',{style:'font-weight:600;margin-bottom:8px'},'Añadir a pantalla de inicio'),h('div',{style:'display:flex;gap:8px;align-items:center'},ico(),APPN),h('div',{style:'display:flex;justify-content:flex-end;gap:10px;margin-top:10px'},h('span',{style:'color:#8a8396'},'Cancelar'),h('span',{class:'ig-hl',style:'padding:2px 6px'},'Añadir')))))];
+  const tabs=h('div',{class:'ig-tabs',role:'tablist'},h('button',{type:'button',role:'tab','aria-selected':String(os==='ios'),class:os==='ios'?'on':'',onclick:()=>guideInto(g,'ios')},' iPhone'),h('button',{type:'button',role:'tab','aria-selected':String(os==='and'),class:os==='and'?'on':'',onclick:()=>guideInto(g,'and')},'Android'));
   g.replaceChildren(h('div',{class:'ig-wrap'},
     h('div',{class:'ig-hero'},h('span',{class:'ig-ico',style:'width:52px;height:52px;border-radius:14px;font-size:26px'},'E'),h('div',null,h('h1',null,'Instala la app en tu móvil'),h('p',null,'4 toques y la tendrás en tu pantalla de inicio, como cualquier otra app.'))),
     tabs,...(os==='ios'?ios:and),
-    step('✓','¡Listo!','Ya tienes «Eleve» en tu pantalla de inicio. Ábrela desde ahí siempre: entra directa y a pantalla completa.',phone(home())),
-    h('div',{class:'ig-done'},h('a',{class:'ig-btn',href:location.pathname+location.search},'Ir a la app →'))))}
+    step('✓','¡Listo!','Ya tienes «'+APPN+'» en tu pantalla de inicio. Ábrela desde ahí siempre: entra directa y a pantalla completa.',phone(home())),
+    inApp?null:h('div',{class:'ig-done'},h('a',{class:'ig-btn',href:location.pathname+location.search},'Ir a la app →'))))}
 window.addEventListener('hashchange',()=>{if(guideCheck())return;parseHash();render()});
 document.body.dataset.t=ls.get('crm:theme','dark');
 guideCheck();
