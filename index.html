@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agency CRM</title>
+<title>Eleve Creators</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
+<script src="/config.js"></script>
 <style>
 /* Layout idea: gold rail on the left, dark working surface, dense Airtable-like lists driven by config. */
 :root{
@@ -835,7 +835,7 @@ const PAGES={
  templates:{title:'Trial Reel Templates',sub:'templates behind the Add Trial Reels button',icon:'🎬',global:true,view:'list',cfg:{col:'templates',noun:'templates',primary:'name',global:true,cols:[C('vertical','Vertical','select',{o:'vertical',free:1,w:150}),C('status','Status','select',{o:'tpl_status',w:120}),C('tags','Tags','multi',{w:160}),C('instructions','Instructions','long',{w:520})],filters:['vertical','status'],group:['vertical'],newRow:()=>({name:'New template',status:'Testing'})}},
  projects:{title:'Projects',sub:'projects & tasks',icon:'',global:true,view:'list',cfg:{col:'projects',noun:'projects',primary:'name',global:true,cols:projCols,filters:['status','urgency','ptype'],group:['status'],newRow:()=>({name:'New project',status:'🟢Active',urgency:'🆗 Normal'})}},
  tasks:{title:'My Tasks',sub:'projects & tasks · my tasks',icon:'',global:true,tabs:[{id:'today',label:'Today / Overdue',view:'board',f:r=>r.status!=='Done'&&r.due&&r.due<=iso(new Date())},{id:'all',label:'All',view:'board',f:r=>r.status!=='Done'},{id:'done',label:'Done',view:'board',f:r=>r.status==='Done'}]},
- creators:{title:'Model Allocation',sub:'creators on the roster',icon:'',global:true,view:'list',cfg:{col:'models',noun:'creators',primary:'name',global:true,cols:[C('tier','Model Tier','select',{o:'tier',w:110}),C('mstatus','Model Status','select',{o:'model_status',w:130}),C('cd','Creative Director','text',{w:170}),C('editor','Editor','text',{w:150}),C('of_link','OnlyFans','url',{w:220}),C('drive','Drive Folder','url',{w:260}),C('notes','Notes','long',{w:260})],filters:['tier','mstatus'],group:['tier'],newRow:()=>({name:'New creator',mstatus:'Onboarding'})}},
+ creators:{title:'Model Allocation',sub:'creators on the roster',icon:'',global:true,view:'list',cfg:{col:'models',noun:'creators',primary:'name',global:true,cols:[C('_app','App de la modelo','text',{ro:1,w:230,calc:()=>null,view:r=>h('span',{class:'row',style:'gap:6px;flex-wrap:nowrap'},h('a',{href:appLink(r),target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation()},'/app/'+mSlug(r)),h('button',{type:'button',class:'plain','aria-label':'Copiar link de la app de '+(r.name||''),onclick:e=>{e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(appLink(r));toast('Link copiado')}},'⧉'))}),C('tier','Model Tier','select',{o:'tier',w:110}),C('mstatus','Model Status','select',{o:'model_status',w:130}),C('cd','Creative Director','text',{w:170}),C('editor','Editor','text',{w:150}),C('of_link','OnlyFans','url',{w:220}),C('drive','Drive Folder','url',{w:260}),C('notes','Notes','long',{w:260})],filters:['tier','mstatus'],group:['tier'],newRow:()=>({name:'New creator',mstatus:'Onboarding'})}},
  posting:{title:'Posting',sub:'posting diario por cuenta',icon:'📲',tabs:[['suspended','🚫 Suspended',r=>isSusp(taskAccount(r))],['ig','IG',r=>r.platform==='Instagram'],['yt','YT',r=>r.platform==='YouTube'],['tw','Twitter',r=>r.platform==='Twitter'],['tt','TikTok',r=>r.platform==='TikTok'],['th','Threads',r=>r.platform==='Threads'],['fb','Facebook',r=>r.platform==='Facebook Page'||r.platform==='Facebook']].map(([id,label,scope])=>({id,label,view:PPLAT[id]?'posting':'list',cfg:{col:'actions',noun:'tasks',primary:'name',global:true,cols:actionsCols,scope,filters:['status','platform','action_type','assignee'],group:['status'],newRow:()=>({name:'New task',status:'To Do',action_type:id==='suspended'?'Suspension Fix':'Post',platform:({ig:'Instagram',fb:'Facebook Page',yt:'YouTube',tw:'Twitter',tt:'TikTok',th:'Threads'})[id]||''})}})).concat([{id:'igpost',label:'📸 Posteo IG (beta)',view:'igpost'}])},
  funneling:{title:'Funneling',sub:'links de atribución y tracking',icon:'🔗',global:true,tabs:[{id:'attribution',label:'Attribution Links',view:'list',cfg:{col:'accounts',noun:'accounts',primary:'name',global:true,cols:funnelCols,scope:()=>true,filters:['status','platform'],group:['status'],newRow:()=>({status:'Pending',name:'New Account'})}},{id:'gaml',label:'Inactive GAML',view:'list',cfg:{col:'linkpages',noun:'links',primary:'slug',global:true,cols:gamlCols,scope:p=>{loadLinkStats();return !!lpReason(p)},filters:[],group:[],noNew:true}},{id:'ofun',label:'OF Links With Clicks, No Account — Last 14 Days',view:'list',cfg:{col:'trackinglinks',noun:'links',primary:'name',global:true,cols:ofUnCols,scope:t=>(+t.clicks||0)>0&&tlNoAcc(t),filters:[],group:[],sort:{k:'clicks',dir:-1},noNew:true}},{id:'linkpages',label:'Link Pages',view:'linkpages'},{id:'tracking',label:'Tracking Links',view:'list',cfg:{col:'trackinglinks',noun:'links',primary:'name',global:true,cols:trackinglinksCols,filters:['status'],group:[],sort:{k:'clicks',dir:-1},newRow:()=>({name:'New link',status:'Active'})}}]},
  editsmgmt:{title:'Edits MGMT',sub:'cola de edición',icon:'🧿',tabs:[{id:'pipeline',label:'Pipeline',view:'list',cfg:{col:'content',noun:'content',primary:'content_id',cols:editCols,scope:r=>['Recorded','Edited','Not Approved','Approved'].includes(r.status),filters:['editor','type','status'],group:['editor','type'],newRow:()=>({type:'Short Form',status:'Recorded'})}},{id:'editing',label:'Editing',view:'list',cfg:{col:'content',noun:'content',primary:'content_id',cols:editCols,scope:r=>['Recorded','Edited','Not Approved'].includes(r.status),filters:['editor','type','vertical'],group:['editor','type','status'],newRow:()=>({type:'Short Form',status:'Recorded'})}},{id:'priority',label:'Editing By Priority',view:'list',cfg:{col:'content',noun:'content',primary:'content_id',cols:editCols,scope:r=>['Recorded','Edited','Not Approved'].includes(r.status),filters:['editing_priority','editor'],group:['editing_priority','editor'],newRow:()=>({type:'Short Form',status:'Recorded',editing_priority:'Medium'})}},{id:'work',label:"Editor's Work",view:'list',cfg:{col:'content',noun:'edits',primary:'content_id',cols:editCols,scope:r=>['Edited','Approved','Semi-Posted','Posted'].includes(r.status),filters:['edited_by','type'],group:['edited_by','type'],sort:{k:'edited_date',dir:-1},newRow:()=>({type:'Short Form',status:'Edited'})}}]},
@@ -2449,7 +2449,7 @@ function modelApp(v){
   const s=settings();const logo=(s.agency||'A').slice(0,1).toUpperCase();
   const tagsOf=r=>arr(r.model_tags);/* solo Model Tags: los Tags son internos de la agencia */
   const stats=h('div',{class:'ma-stats'},[[pend.length,'Pendientes'],[pend.filter(late).length,'Atrasados'],[pend.filter(fut).length,'Futuro']].map(([n,l])=>h('div',{class:'ma-stat'},h('b',null,n),h('span',null,l))));
-  const hero=extra=>h('div',{class:'ma-hero'},h('div',{class:'ma-wrap'},h('div',{class:'ma-id'},h('span',{class:'ma-logo'},logo),h('div',null,h('div',{class:'ma-eyebrow'},'Contenido'),h('div',{class:'ma-name'},m.name)),h('button',{type:'button',class:'ma-out',onclick:()=>{if(S.role==='model')S.sb.auth.signOut();else go('accounts')}},S.role==='model'?'Salir':'Volver al CRM')),extra));
+  const hero=extra=>h('div',{class:'ma-hero'},h('div',{class:'ma-wrap'},h('div',{class:'ma-id'},h('span',{class:'ma-logo'},logo),h('div',null,h('div',{class:'ma-eyebrow'},'Contenido'),h('div',{class:'ma-name'},m.name)),h('button',{type:'button',class:'ma-out',onclick:()=>{if(S.role==='model'||APP_SLUG){if(S.sb)S.sb.auth.signOut()}else go('accounts')}},(S.role==='model'||APP_SLUG)?'Salir':'Volver al CRM')),extra));
   const top=(left,mid,right)=>h('div',{class:'ma-top'},left,h('span',null,mid||''),right||h('span',{style:'width:60px'}));
   const back=fn=>h('button',{type:'button',onclick:fn},'‹ Volver');
   const w=h('div',{class:'ma-wrap'});
@@ -2619,8 +2619,8 @@ function credDlg(r){const d={...((ACCSEC&&ACCSEC.get(r.id))||{})};const inputs={
   tick();timer=setInterval(tick,1000)}
 function pwCell(p){const x=accPw[p.user_id];if(!x)return h('span',{class:'muted',title:'No guardada: se creó antes de este cambio o la persona la cambió ella misma. Usa “Nueva contraseña”.'},'— no guardada');let shown=false;const t=h('code',null,'••••••••');
   return h('span',{style:'display:inline-flex;gap:6px;align-items:center'},t,h('button',{type:'button',class:'plain','aria-label':'Mostrar u ocultar contraseña',onclick:e=>{shown=!shown;t.textContent=shown?x.password:'••••••••';e.currentTarget.textContent=shown?'🙈':'👁'}},'👁'),h('button',{type:'button',class:'plain','aria-label':'Copiar contraseña',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(x.password);toast('Contraseña copiada')}},'⧉'))}
-function copyAccess(p){const x=accPw[p.user_id];const nm=(p.display_name||'').split(' ')[0];
-  const txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso a la app 👇','',appUrl()+'?email='+encodeURIComponent(p.email||''),'','Email: '+(p.email||''),x?'Contraseña: '+x.password:'Contraseña: la que te pasé','','📲 Para tenerla como app en tu móvil (4 toques): '+appUrl()+'#instalar'].join('\n');
+function copyAccess(p){const x=accPw[p.user_id];const nm=(p.display_name||'').split(' ')[0];const mm=p.role!=='admin'&&p.model_id&&S.d.models.get(p.model_id);const base=mm?appLink(mm):crmLink().replace(/\/$/,'');
+  const txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso '+(mm?'a tu app':'al CRM')+' 👇','',base+'?email='+encodeURIComponent(p.email||''),'','Email: '+(p.email||''),x?'Contraseña: '+x.password:'Contraseña: la que te pasé','','📲 Para tenerla como app en tu móvil (4 toques): '+base+'#instalar'].join('\n');
   navigator.clipboard&&navigator.clipboard.writeText(txt);toast(x?'Acceso copiado (con contraseña)':'Acceso copiado (sin contraseña: no está guardada)',4000)}
 function accessView(root){
   if(!S.sb){root.append(h('div',{class:'empty'},'Los accesos se gestionan en la versión publicada en Vercel.'));return}
@@ -2633,7 +2633,7 @@ function accessView(root){
     const nm=h('input',{value:p.display_name||'',placeholder:'Nombre y apellido','aria-label':'Nombre de '+(p.email||'')});
     body.append(h('tr',null,h('td',null,p.email||'—',isMe?h('span',{class:'muted'},' (tú)'):null),h('td',null,nm),h('td',null,isMe?h('span',{class:'muted'},'—'):pwCell(p)),h('td',null,role),h('td',null,mod),h('td',null,h('button',{type:'button',class:'btn-acc',onclick:async()=>{const {error}=await S.sb.from('profiles').update({display_name:nm.value.trim()||null,role:role.value,model_id:mod.value||null}).eq('user_id',p.user_id);if(error)toast('No se pudo guardar: '+error.message);else{toast('Acceso guardado');accRows=null;S.sb.from('profiles').select('user_id,email,display_name,role').then(({data})=>{S.people=data||[]});rerender()}}},'Guardar'),' ',isMe?null:h('button',{type:'button',title:'Poner una contraseña nueva a esta persona',onclick:()=>setPwDlg(p)},'🔑 Nueva contraseña'),' ',h('button',{type:'button',title:'Copia un mensaje con el enlace de la app (con su email ya puesto), sus datos de acceso y la guía para instalarla en el móvil',onclick:()=>copyAccess(p)},'🔗 Copiar acceso'))))});
   root.append(h('div',{class:'wrap',style:'max-width:none'},
-    h('div',{class:'toolbar',style:'border:none;padding:0 0 10px;gap:8px'},h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appUrl());toast('Link de la app copiado')}},'🔗 Copiar link de la app'),h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appUrl()+'#instalar');toast('Link de la guía copiado')}},'📲 Copiar guía para instalarla en el móvil')),
+    h('div',{class:'toolbar',style:'border:none;padding:0 0 10px;gap:8px'},h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(crmLink());toast('Link del CRM copiado')}},'🔗 Copiar link del CRM'),...rows('models').map(m=>h('button',{type:'button',title:'Solo abre la app de '+m.name+'. Una modelo solo puede entrar en la suya; tú puedes abrir cualquiera.',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appLink(m));toast('Link de la app de '+m.name+' copiado')}},'📱 App de '+m.name))),
     newAccessForm(),
     h('p',{class:'muted',style:'max-width:70ch'},'Solo tú creas las cuentas. Rellena email, contraseña y creadora, pulsa “Crear acceso” y pásale esos datos a la persona. Una Modelo solo ve su app y el contenido de la creadora asignada. Las contraseñas que pones aquí quedan visibles solo para admins; si la persona la cambia ella misma, deja de mostrarse.'),
     h('div',{style:'overflow-x:auto'},h('table',{class:'simple'},h('thead',null,h('tr',null,h('th',null,'Email'),h('th',null,'Nombre'),h('th',null,'Contraseña'),h('th',null,'Rol'),h('th',null,'Creadora'),h('th',null,''))),body)),
@@ -2765,10 +2765,18 @@ function kimportView(root){const w=h('div',{class:'wrap',style:'max-width:900px'
 /* ---------- shell ---------- */
 function parseHash(){const x=(location.hash||'').replace('#','');if(!x)return;const p=Object.keys(PAGES).sort((a,b)=>b.length-a.length).find(k=>x===k||x.startsWith(k+'-'));if(p){st.route=p;st.tab=x.length>p.length?x.slice(p.length+1):null}}
 function go(route,tab){closePop();if(route==='modelapp'&&st.route!=='modelapp')Object.assign(ma,{screen:'home',extra:null,f:{},reset:true});const hsh=route+(tab?'-'+tab:'');if(location.hash!=='#'+hsh){try{location.hash=hsh}catch(e){}}st.route=route;st.tab=tab||null;document.body.classList.remove('open');$('#view').scrollTop=0;render()}
+/* ---------- links: CRM en la raíz, app de cada modelo en /app/<nombre> (separada del CRM) ---------- */
+const APP_SLUG=(()=>{const m=location.pathname.match(/^\/app\/([^/]+)/);return m?decodeURIComponent(m[1]).toLowerCase():null})();
+const slugify=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const mSlug=m=>m?(m.slug||slugify(m.name)||m.id):'';
+const appLink=m=>location.origin+'/app/'+mSlug(m);
+const crmLink=()=>location.origin+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
-  if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id}
+  if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}}
+  else if(APP_SLUG){const mm=rows('models').find(x=>mSlug(x)===APP_SLUG);if(mm)st.model=mm.id;st.route='modelapp'}
+  document.body.classList.toggle('appmode',!!APP_SLUG||S.role==='model');
   if(S.loaded&&!S.synced&&S.role!=='model'&&S.d.variations){S.synced=true;setTimeout(syncAllVars,0);setTimeout(()=>{previewSweep().then(r=>{if(r&&r.files)toast('Storage: '+r.files+' archivo'+(r.files===1?'':'s')+' pasado'+(r.files===1?'':'s')+' a Dropbox ('+fmtSize(r.bytes)+' liberados)')}).catch(()=>{});thumbSweep().catch(()=>{})},6000)}
   if(S.loaded&&!S.reqSynced&&S.role!=='model'){S.reqSynced=true;setTimeout(()=>rows('content').forEach(r=>{const q=calcReq(r);if(r.reps_needed!==q.reps||r.files_needed!==q.files)put('content',r.id,r,true)}),0)}
   if(S.loaded&&S.role!=='model')setTimeout(genDaily,0);
@@ -2794,8 +2802,7 @@ $('#scrim').addEventListener('click',()=>document.body.classList.remove('open'))
 $('#setBtn').addEventListener('click',settingsModal);
 
 /* ---------- guía pública: instalar la app en el móvil (#instalar) ---------- */
-const appUrl=()=>location.origin+'/';
-function guideCheck(){const g=$('#guide');if(location.hash!=='#instalar'){if(g)g.remove();document.body.classList.remove('guide-on');return false}showGuide();return true}
+function guideCheck(){const g=$('#guide');if(location.hash==='#instalar'&&((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}if(location.hash!=='#instalar'){if(g)g.remove();document.body.classList.remove('guide-on');return false}showGuide();return true}
 function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide');if(!g){g=h('div',{id:'guide',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}
   os=os||(/android/i.test(navigator.userAgent)?'and':'ios');
   const ico=()=>h('span',{class:'ig-ico'},'E');
@@ -2806,12 +2813,12 @@ function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide')
   const home=()=>h('div',{class:'ig-home'},...Array.from({length:5},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),'Eleve'));
   const step=(n,title,text,img)=>h('div',{class:'ig-step'},h('div',null,h('span',{class:'ig-num'},n),h('b',null,title),h('span',{class:'t'},text)),img);
   const ios=[
-    step(1,'Abre el enlace en Safari','Tiene que ser Safari: desde otras apps (Instagram, WhatsApp…) toca «Abrir en Safari».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(false),'▢','⧉'))),
+    step(1,'Abre tu enlace en Safari','El enlace que te ha pasado tu agencia. Tiene que ser Safari: desde otras apps (Instagram, WhatsApp…) toca «Abrir en Safari».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(false),'▢','⧉'))),
     step(2,'Toca el botón Compartir','Es el cuadrado con la flecha hacia arriba, abajo en el centro (o arriba a la derecha).',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(true),'▢','⧉'))),
     step(3,'«Añadir a pantalla de inicio»','Desliza hacia abajo en el menú hasta verla y tócala.',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-sheet'},...[['Copiar','⧉'],['Añadir a favoritos','☆'],['Añadir a pantalla de inicio','⊞',1],['Buscar en la página','⌕']].map(([t,i,hl])=>h('div',{class:'ig-row'+(hl?' ig-hl':'')},h('span',null,t),h('span',null,i)))))),
     step(4,'Toca «Añadir»','Arriba a la derecha. Deja el nombre «Eleve».',phone(h('div',{style:'display:flex;justify-content:space-between;align-items:center;padding:12px 8px 8px;font-weight:600'},h('span',{style:'color:#3d6fe0;font-weight:400'},'Cancelar'),'Añadir a inicio',h('span',{class:'ig-hl',style:'padding:2px 5px'},'Añadir')),h('div',{style:'display:flex;gap:8px;align-items:center;margin:8px;background:#f4f1f4;border-radius:10px;padding:8px'},ico(),h('div',null,h('div',{style:'font-weight:600'},'Eleve'),h('div',{style:'color:#8a8396'},location.host)))))];
   const and=[
-    step(1,'Abre el enlace en Chrome','Tiene que ser Chrome: desde otras apps toca «Abrir en Chrome».',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{style:'font-size:14px;padding:0 4px'},'⋮')),page())),
+    step(1,'Abre tu enlace en Chrome','El enlace que te ha pasado tu agencia. Tiene que ser Chrome: desde otras apps toca «Abrir en Chrome».',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{style:'font-size:14px;padding:0 4px'},'⋮')),page())),
     step(2,'Toca los tres puntos ⋮','Arriba a la derecha.',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{class:'ig-hl',style:'font-size:14px;padding:0 6px'},'⋮')),page())),
     step(3,'«Añadir a pantalla de inicio»','Puede llamarse también «Instalar aplicación».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-menu'},h('div',null,'Nueva pestaña'),h('div',null,'Historial'),h('div',{class:'ig-hl'},'Añadir a pantalla de inicio'),h('div',null,'Compartir…')))),
     step(4,'Toca «Añadir» (o «Instalar»)','Si te pregunta dónde ponerla, elige «Añadir automáticamente».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-dlg'},h('div',{style:'font-weight:600;margin-bottom:8px'},'Añadir a pantalla de inicio'),h('div',{style:'display:flex;gap:8px;align-items:center'},ico(),'Eleve'),h('div',{style:'display:flex;justify-content:flex-end;gap:10px;margin-top:10px'},h('span',{style:'color:#8a8396'},'Cancelar'),h('span',{class:'ig-hl',style:'padding:2px 6px'},'Añadir')))))];
@@ -2820,7 +2827,7 @@ function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide')
     h('div',{class:'ig-hero'},h('span',{class:'ig-ico',style:'width:52px;height:52px;border-radius:14px;font-size:26px'},'E'),h('div',null,h('h1',null,'Instala la app en tu móvil'),h('p',null,'4 toques y la tendrás en tu pantalla de inicio, como cualquier otra app.'))),
     tabs,...(os==='ios'?ios:and),
     step('✓','¡Listo!','Ya tienes «Eleve» en tu pantalla de inicio. Ábrela desde ahí siempre: entra directa y a pantalla completa.',phone(home())),
-    h('div',{class:'ig-done'},h('a',{class:'ig-btn',href:'/'},'Ir a la app →'))))}
+    h('div',{class:'ig-done'},h('a',{class:'ig-btn',href:location.pathname+location.search},'Ir a la app →'))))}
 window.addEventListener('hashchange',()=>{if(guideCheck())return;parseHash();render()});
 document.body.dataset.t=ls.get('crm:theme','dark');
 guideCheck();
