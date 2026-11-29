@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agency CRM</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<meta name="theme-color" content="#1e1a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eleve">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -564,6 +572,43 @@ button,.fbtn,input,select,textarea{border-radius:var(--radius)}
 .tabs a{border-radius:10px 10px 0 0}
 .tabs a.on{box-shadow:inset 0 -2px 0 var(--accent)}
 .dlg{border-radius:16px}
+
+/* ===== Guía «Instalar la app» ===== */
+#guide{position:fixed;inset:0;z-index:100;overflow:auto;background:#faf7f5;color:#1e1a2b;font:15px/1.5 var(--font);color-scheme:light}
+#guide .ig-wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
+#guide .ig-hero{background:radial-gradient(120% 140% at 100% 0%,#db5a8259 0%,#db5a8200 55%),#1e1a2b;color:#fff;border-radius:24px;padding:22px;display:flex;gap:14px;align-items:center}
+#guide .ig-hero h1{font-size:21px;margin:0;line-height:1.2}
+#guide .ig-hero p{margin:4px 0 0;color:#ffffffb3;font-size:14px}
+#guide .ig-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1ebe9;border-radius:999px;padding:4px;margin:18px 0 6px}
+#guide .ig-tabs button{border:none;border-radius:999px;padding:10px;font-weight:600;color:#6b6478;background:none}
+#guide .ig-tabs button.on{background:#fff;color:#1e1a2b;box-shadow:0 2px 8px #1e1a2b1a}
+#guide .ig-step{background:#fff;border-radius:20px;padding:16px;margin-top:14px;box-shadow:0 1px 2px #1e1a2b0a,0 8px 24px #1e1a2b0f;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+#guide .ig-num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;font-weight:700;font-size:14px;margin-bottom:6px}
+#guide .ig-step b{display:block;font-size:16px}
+#guide .ig-step span.t{color:#6b6478;font-size:14px}
+#guide .ig-phone{width:150px;height:300px;border-radius:26px;border:6px solid #1e1a2b;background:#fff;position:relative;overflow:hidden;font-size:9px;color:#1e1a2b}
+#guide .ig-url{margin:10px 8px 0;background:#f1edf3;border-radius:8px;padding:5px 6px;text-align:center;color:#6b6478;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#guide .ig-page{margin:10px 10px 0;display:grid;gap:6px}
+#guide .ig-page i{display:block;height:10px;border-radius:5px;background:#efe8e6}
+#guide .ig-bar{position:absolute;left:0;right:0;bottom:0;height:40px;background:#f7f4f6;border-top:1px solid #ebe4e8;display:flex;justify-content:space-around;align-items:center;color:#8a8396;font-size:14px}
+#guide .ig-hl{outline:3px solid #db5a82;outline-offset:2px;border-radius:8px;box-shadow:0 0 0 7px #db5a8233;color:#db5a82!important;background:#fff}
+#guide .ig-sheet{position:absolute;left:0;right:0;bottom:0;background:#f4f1f4;border-radius:16px 16px 0 0;padding:10px 8px;display:grid;gap:5px}
+#guide .ig-row{background:#fff;border-radius:8px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center}
+#guide .ig-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+#guide .ig-home{position:absolute;inset:0;background:linear-gradient(160deg,#2a2240,#5b3a5e 55%,#e0838f);padding:26px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;align-content:start}
+#guide .ig-app{display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-size:8px}
+#guide .ig-app i{width:28px;height:28px;border-radius:8px;background:#ffffff40;display:block}
+#guide .ig-menu{position:absolute;right:6px;top:30px;width:118px;background:#fff;border-radius:8px;box-shadow:0 6px 18px #0003;padding:4px 0}
+#guide .ig-menu div{padding:6px 8px}
+#guide .ig-dlg{position:absolute;left:10px;right:10px;top:90px;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0004;padding:10px}
+#guide .ig-done{text-align:center;margin-top:20px}
+#guide .ig-btn{display:inline-block;border:none;border-radius:999px;padding:13px 22px;background:#1e1a2b;color:#fff;font-weight:600;text-decoration:none}
+@media (max-width:420px){#guide .ig-step{grid-template-columns:1fr}#guide .ig-phone{margin:0 auto}}
+.cred-row{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;align-items:center;margin:8px 0}
+.cred-row label{color:var(--text2);font-size:12px}
+.cred-val{display:flex;gap:6px;align-items:center}
+.cred-otp{font:600 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--accent)}
+@media (max-width:560px){.cred-row{grid-template-columns:1fr}}
 </style>
 </head>
 <body data-t="dark">
@@ -723,7 +768,7 @@ const accLabel=a=>[a.country,a.name,a.branding,a.status].map(x=>x||'').join('-')
 const C=(k,l,t,x)=>({k,l,t:t||'text',...(x||{})});
 const brandOf=r=>{const o=[];arr(r.accounts).forEach(l=>{const a=accFind(l);const b=a&&a.branding;if(b&&!o.includes(b))o.push(b)});return o};
 const contentCols=[C('accounts','Accounts','multi',{from:accNames,acc:1,w:260}),C('_reps','Repetitions','number',{ro:1,calc:repsFor,w:110}),C('status','Status','select',{o:'content_status',w:150}),C('country','Country','select',{o:'country',w:90}),C('vertical','Vertical','select',{o:'vertical',free:1,w:140}),C('concept','Concept','text',{w:140}),C('tags','Tags','multi',{w:150}),C('model_tags','Model Tags','multi',{w:150}),C('_branding','Branding','multi',{ro:1,calc:r=>brandOf(r),get:r=>brandOf(r),w:130}),C('content_plan','Content Plan','multi',{from:()=>planOptions(),plan:1,w:170}),C('reference_link','Reference Link','url',{w:150}),C('instructions','Instructions','long',{w:280}),C('due_date','Due Date','date',{w:120}),C('reps_dont_matter',"Model Repetitions Don't Matter",'check',{w:120}),C('trial_reels','Trial Reels','check',{w:90}),C('shots','Number of Shots','number',{w:100,sum:1}),C('attachments_model','Number of Attachments (Model)','number',{w:120,sum:1}),C('raw_files','Raw Files (Model)','files',{w:200}),C('reject_reason','Motivo de rechazo','long',{w:240}),C('raw_drive','Raw Content (Drive Link)','url',{w:200}),C('edited_files','Edited Content (Attachment)','files',{w:200,view:(r,v)=>arr(v).some(a=>a&&(a.path||a.url))?filesCell(v,3,true):r.edited_thumb?h('a',{class:'fthumb',href:'#',role:'button',title:'Vídeo archivado — ver','aria-label':'Ver vídeo archivado',onclick:e=>{e.preventDefault();e.stopPropagation();if(hasLink(r.edited_drive))viewFiles([{url:String(r.edited_drive).replace(/([?&])dl=0/,'$1raw=1'),name:(r.content_id||'Vídeo')+' (archivado)',type:'video/mp4'}],0);else toast('Este vídeo ya no tiene link')}},h('img',{src:r.edited_thumb,alt:'',loading:'lazy'}),h('span',{class:'fplay','aria-hidden':'true'},'↗')):h('span',{class:'muted'},'—')}),C('edited_drive','Edited Content (Drive Link)','url',{w:200}),C('variations_posted','Variations Posted','number',{w:100,sum:1}),C('ig_link','IG Link','url',{w:160}),C('model_feedback','Model Feedback','long',{w:180}),C('model_rating','Model Rating','select',{o:'rating',w:100}),C('type','Content Type','select',{o:'content_type',w:140})];
-const accCols=[C('pfp','Profile Picture','img',{w:110}),C('bio','Bio','text',{w:180}),C('phone','Phone','text',{w:150}),C('link','Account Link','url',{w:220}),C('status','Account Status Last Update','select',{o:'account_status',w:170}),C('health','Account Health Last Update','select',{o:'health',free:1,w:150}),C('daily_posts','Daily Posts','number',{w:90,sum:1}),C('post_via','Posting via','select',{o:'post_via',w:110}),C('verified','Is Verified','select',{o:'verified',w:110}),C('country','Country','select',{o:'country',w:90}),C('branding','Branding','select',{free:1,w:110}),C('platform','Platforms','select',{o:'platform',w:130}),C('why','Why','long',{w:240}),C('landing','Landing Page','url',{w:210}),C('of_link','OF Tracking Link','url',{w:210}),C('highlight','Highlight Link','url',{w:190}),C('acc_center','Acc Center','text',{w:110}),C('zernio','Zernio Connectivity','select',{o:'zernio',w:160}),C('tags','Tags','multi',{w:130}),C('tests','Current tests','multi',{w:140}),C('reach_30d','Reach last 30 days','number',{w:130,sum:1}),C('reach_change','Reach last 30 days % change','pct',{w:120})];
+const accCols=[C('pfp','Profile Picture','img',{w:110}),C('_cred','🔐 Credenciales','text',{ro:1,w:150,calc:()=>null,view:r=>credCell(r)}),C('bio','Bio','text',{w:180}),C('phone','Phone','text',{w:150}),C('link','Account Link','url',{w:220}),C('status','Account Status Last Update','select',{o:'account_status',w:170}),C('health','Account Health Last Update','select',{o:'health',free:1,w:150}),C('daily_posts','Daily Posts','number',{w:90,sum:1}),C('post_via','Posting via','select',{o:'post_via',w:110}),C('verified','Is Verified','select',{o:'verified',w:110}),C('country','Country','select',{o:'country',w:90}),C('branding','Branding','select',{free:1,w:110}),C('platform','Platforms','select',{o:'platform',w:130}),C('why','Why','long',{w:240}),C('landing','Landing Page','url',{w:210}),C('of_link','OF Tracking Link','url',{w:210}),C('highlight','Highlight Link','url',{w:190}),C('acc_center','Acc Center','text',{w:110}),C('zernio','Zernio Connectivity','select',{o:'zernio',w:160}),C('tags','Tags','multi',{w:130}),C('tests','Current tests','multi',{w:140}),C('reach_30d','Reach last 30 days','number',{w:130,sum:1}),C('reach_change','Reach last 30 days % change','pct',{w:120})];
 const projCols=[C('start','Start Date','date',{w:110}),C('due','Due Date','date',{w:110}),C('urgency','Urgency','select',{o:'urgency',w:110}),C('status','Status','select',{o:'project_status',w:190}),C('members','Project Member','multi',{from:()=>peopleNames(),free:1,w:220}),C('owner','Project Owner','select',{from:()=>peopleNames(),free:1,w:170}),C('ptype','Project Type','select',{o:'project_type',w:130}),C('description','Description','long',{w:240})];
 const taskCols=[C('project','Project','text',{w:160}),C('due','Due Date','date',{w:110}),C('description','Description','long',{w:260}),C('assignee','Task Assignee','multi',{from:()=>peopleNames(),free:1,w:200}),C('status','Status','select',{o:'task_status',w:120}),C('priority','Priority','select',{o:'priority',w:100}),C('completed','Completed Date','date',{w:120})];
 const stepCols=[C('description','Description','long',{w:360}),C('set_date','Set Date','date',{w:110}),C('due','Due Date','date',{w:110}),C('status','Status','select',{o:'task_status',w:120})];
@@ -2415,7 +2460,7 @@ function modelApp(v){
       const NA=list.filter(toFix).length;g.append(h('button',{type:'button',class:'ma-card',style:'--c:'+p.color,onclick:()=>maNav({screen:'list',plat:p.id,tab:'past',f:{}})},h('div',{class:'ma-badges'},NA?h('span',{class:'ma-badge'},NA+' a corregir'):null,L?h('span',{class:'ma-badge'},L+' atrasados'):null,F?h('span',{class:'ma-badge f'},F+' futuros'):null),h('div',{class:'ma-ico'},p.icon),h('div',{class:'t'},p.label),h('div',{class:'n'},list.length),h('div',{class:'s'},list.length+' pendientes')))});
     w.append(g);
     if(!pend.length)w.append(h('p',{class:'ma-note'},'Sin contenido pendiente. Aparece aquí cuando en el CRM una tarea pasa a "Instructions Added".'));
-    w.append(h('div',{class:'ma-h'},'Tutoriales'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'tutorials'})},'🎓  Tutoriales',h('span',{class:'ar'},'›')),
+    w.append(h('div',{class:'ma-h'},'Tutoriales'),h('button',{type:'button',class:'ma-row',onclick:()=>{location.hash='instalar'}},'📲  Instalar la app en el móvil',h('span',{class:'ar'},'›')),h('div',{style:'height:10px'}),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'tutorials'})},'🎓  Tutoriales',h('span',{class:'ar'},'›')),
       h('div',{class:'ma-h'},'Mis propuestas'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'proposals'})},'✨  Mis Propuestas',h('span',{class:'ar'},'›')));
     root.append(h('button',{type:'button',class:'ma-fab',onclick:()=>{ma.extra={step:1};rerender()}},'✨ Contenido Extra'));
   }else if(ma.screen==='list'){
@@ -2538,8 +2583,44 @@ function setPwDlg(p){const gen=()=>{const c='abcdefghijkmnpqrstuvwxyzABCDEFGHJKL
     h('div',{class:'f'},h('label',{for:'np_pw'},'Contraseña'),h('div',{style:'display:flex;gap:6px'},pw,h('button',{type:'button',onclick:()=>{pw.value=gen()}},'Generar'))),
     out,h('div',{class:'acts'},h('span'),btn)));setTimeout(()=>pw.select(),0)}
 let accPw={};async function loadAccess(){const {data,error}=await S.sb.from('profiles').select('*').order('created_at');const sec=await S.sb.from('access_secrets').select('user_id,password,set_at');accPw={};(sec.data||[]).forEach(x=>accPw[x.user_id]=x);accRows=error?{err:error.message}:(data||[]);rerender()}
+
+/* ---------- credenciales de las cuentas: tabla aparte (account_secrets), solo admins ---------- */
+let ACCSEC=null,accSecLoading=false;
+async function loadAccSec(){if(accSecLoading||!S.sb||S.role!=='admin')return;accSecLoading=true;const {data,error}=await S.sb.from('account_secrets').select('account_id,data,updated_at');accSecLoading=false;const m=new Map();if(error)m.err=error.message;else(data||[]).forEach(x=>m.set(x.account_id,x.data||{}));ACCSEC=m;rerender()}
+const SEC_F=[['login','Usuario / email de acceso','text'],['password','Contraseña de la cuenta','secret'],['email','Email vinculado','text'],['email_password','Contraseña del email','secret'],['phone','Teléfono vinculado','text'],['twofa','Método 2FA','select'],['totp','Clave 2FA (app autenticadora)','secret'],['backup_codes','Códigos de respaldo','secretlong'],['recovery','Email / teléfono de recuperación','text'],['birthday','Fecha de nacimiento de la cuenta','text'],['device','Dispositivo / proxy','text'],['notes','Notas de acceso','long']];
+const TWOFA=['Ninguno','App autenticadora','SMS','Email','WhatsApp'];
+function credCell(r){if(S.role!=='admin')return h('span',{class:'muted'},'—');if(!S.sb)return h('span',{class:'muted'},'solo en Vercel');if(!ACCSEC){loadAccSec();return h('span',{class:'muted'},'Cargando…')}
+  if(ACCSEC.err)return h('span',{class:'muted',title:ACCSEC.err},'⚠ falta activar');const d=ACCSEC.get(r.id)||{};const n=SEC_F.filter(f=>d[f[0]]).length;
+  return h('button',{type:'button',class:'plain',style:'padding:2px 6px',onclick:e=>{e.stopPropagation();credDlg(r)}},n?'🔐 '+n+' dato'+(n===1?'':'s'):'＋ Añadir')}
+function b32(s){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';s=String(s||'').toUpperCase().replace(/[^A-Z2-7]/g,'');let bits='';for(const c of s)bits+=A.indexOf(c).toString(2).padStart(5,'0');const out=[];for(let i=0;i+8<=bits.length;i+=8)out.push(parseInt(bits.slice(i,i+8),2));return new Uint8Array(out)}
+async function totpNow(secret){const k=b32(secret);if(!k.length)return null;const ctr=Math.floor(Date.now()/30000);const buf=new ArrayBuffer(8);const dv=new DataView(buf);dv.setUint32(0,Math.floor(ctr/2**32));dv.setUint32(4,ctr>>>0);
+  const key=await crypto.subtle.importKey('raw',k,{name:'HMAC',hash:'SHA-1'},false,['sign']);const hm=new Uint8Array(await crypto.subtle.sign('HMAC',key,buf));const o=hm[19]&15;const n=((hm[o]&127)<<24|hm[o+1]<<16|hm[o+2]<<8|hm[o+3])%1e6;return String(n).padStart(6,'0')}
+function credDlg(r){const d={...((ACCSEC&&ACCSEC.get(r.id))||{})};const inputs={};let timer=null;
+  const copy=v=>{if(!v)return;navigator.clipboard&&navigator.clipboard.writeText(v);toast('Copiado')};
+  const otp=h('span',{class:'cred-otp'},'—'),otpLeft=h('span',{class:'muted',style:'font-size:12px'});
+  const tick=async()=>{if(!document.body.contains(otp)){clearInterval(timer);return}const sec=inputs.totp&&inputs.totp.value.trim();if(!sec){otp.textContent='—';otpLeft.textContent='Pega la clave 2FA para ver el código';return}const c=await totpNow(sec);otp.textContent=c?c.slice(0,3)+' '+c.slice(3):'clave no válida';otpLeft.textContent=c?'cambia en '+(30-Math.floor(Date.now()/1000)%30)+' s':''};
+  const rows=SEC_F.map(([k,l,t])=>{const id='cr_'+k;let el;
+    if(t==='select')el=h('select',{id},h('option',{value:''},'—'),TWOFA.map(o=>h('option',{value:o,selected:d[k]===o},o)));
+    else if(t==='long'||t==='secretlong')el=h('textarea',{id,rows:t==='secretlong'?4:3,style:'min-height:0'+(t==='secretlong'?';-webkit-text-security:disc':''),autocomplete:'off',spellcheck:'false'});
+    else el=h('input',{id,type:t==='secret'?'password':'text',autocomplete:t==='secret'?'new-password':'off',spellcheck:'false'});
+    if(t!=='select')el.value=d[k]||'';inputs[k]=el;
+    const tools=[];if(t==='secret'||t==='secretlong')tools.push(h('button',{type:'button',class:'plain','aria-label':'Mostrar u ocultar '+l,onclick:e=>{const hid=t==='secret'?el.type==='password':el.style.webkitTextSecurity==='disc';if(t==='secret')el.type=hid?'text':'password';else el.style.webkitTextSecurity=hid?'none':'disc';e.currentTarget.textContent=hid?'🙈':'👁'}},'👁'));
+    if(t!=='select')tools.push(h('button',{type:'button',class:'plain','aria-label':'Copiar '+l,onclick:()=>copy(el.value)},'⧉'));
+    if(k==='totp')el.addEventListener('input',tick);
+    return h('div',{class:'cred-row'},h('label',{for:id},l),h('div',{class:'cred-val'},el,...tools))});
+  const save=h('button',{type:'button',class:'btn-acc',onclick:async()=>{const data={};SEC_F.forEach(([k])=>{const v=String(inputs[k].value||'').trim();if(v)data[k]=v});save.disabled=true;
+      const {error}=await S.sb.from('account_secrets').upsert({account_id:r.id,data,updated_at:new Date().toISOString()});save.disabled=false;
+      if(error){toast('No se pudo guardar: '+error.message,6000);return}ACCSEC.set(r.id,data);toast('Credenciales guardadas');closeModal();rerender()}},'Guardar');
+  openModal(h('div',{class:'dlg',style:'width:min(720px,100%)'},h('h2',null,'🔐 '+(r.name||'Cuenta')+(r.platform?' · '+r.platform:''),h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+    h('p',{class:'muted',style:'margin:0 0 6px;font-size:12px'},'Solo los admins pueden ver y editar esto. Se guarda aparte del resto de datos de la cuenta y nunca llega a la app de la modelo.'),
+    h('div',{class:'cred-row'},h('label',null,'Código 2FA ahora'),h('div',{class:'cred-val'},otp,h('button',{type:'button',class:'plain','aria-label':'Copiar código 2FA',onclick:()=>copy(otp.textContent.replace(/\s/g,'').replace(/\D/g,''))},'⧉'),otpLeft)),
+    ...rows,h('div',{class:'acts'},h('span'),save)));
+  tick();timer=setInterval(tick,1000)}
 function pwCell(p){const x=accPw[p.user_id];if(!x)return h('span',{class:'muted',title:'No guardada: se creó antes de este cambio o la persona la cambió ella misma. Usa “Nueva contraseña”.'},'— no guardada');let shown=false;const t=h('code',null,'••••••••');
   return h('span',{style:'display:inline-flex;gap:6px;align-items:center'},t,h('button',{type:'button',class:'plain','aria-label':'Mostrar u ocultar contraseña',onclick:e=>{shown=!shown;t.textContent=shown?x.password:'••••••••';e.currentTarget.textContent=shown?'🙈':'👁'}},'👁'),h('button',{type:'button',class:'plain','aria-label':'Copiar contraseña',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(x.password);toast('Contraseña copiada')}},'⧉'))}
+function copyAccess(p){const x=accPw[p.user_id];const nm=(p.display_name||'').split(' ')[0];
+  const txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso a la app 👇','',appUrl()+'?email='+encodeURIComponent(p.email||''),'','Email: '+(p.email||''),x?'Contraseña: '+x.password:'Contraseña: la que te pasé','','📲 Para tenerla como app en tu móvil (4 toques): '+appUrl()+'#instalar'].join('\n');
+  navigator.clipboard&&navigator.clipboard.writeText(txt);toast(x?'Acceso copiado (con contraseña)':'Acceso copiado (sin contraseña: no está guardada)',4000)}
 function accessView(root){
   if(!S.sb){root.append(h('div',{class:'empty'},'Los accesos se gestionan en la versión publicada en Vercel.'));return}
   if(!accRows){root.append(h('div',{class:'empty'},'Cargando…'));loadAccess();return}
@@ -2549,8 +2630,9 @@ function accessView(root){
     const role=h('select',{'aria-label':'Rol de '+(p.email||''),disabled:isMe},['model','admin'].map(r=>h('option',{value:r,selected:p.role===r},r==='admin'?'Admin (todo el CRM)':'Modelo (solo su app)')));
     const mod=h('select',{'aria-label':'Creadora de '+(p.email||'')},h('option',{value:''},'— sin asignar —'),rows('models').map(m=>h('option',{value:m.id,selected:p.model_id===m.id},m.name)));
     const nm=h('input',{value:p.display_name||'',placeholder:'Nombre y apellido','aria-label':'Nombre de '+(p.email||'')});
-    body.append(h('tr',null,h('td',null,p.email||'—',isMe?h('span',{class:'muted'},' (tú)'):null),h('td',null,nm),h('td',null,isMe?h('span',{class:'muted'},'—'):pwCell(p)),h('td',null,role),h('td',null,mod),h('td',null,h('button',{type:'button',class:'btn-acc',onclick:async()=>{const {error}=await S.sb.from('profiles').update({display_name:nm.value.trim()||null,role:role.value,model_id:mod.value||null}).eq('user_id',p.user_id);if(error)toast('No se pudo guardar: '+error.message);else{toast('Acceso guardado');accRows=null;S.sb.from('profiles').select('user_id,email,display_name,role').then(({data})=>{S.people=data||[]});rerender()}}},'Guardar'),' ',isMe?null:h('button',{type:'button',title:'Poner una contraseña nueva a esta persona',onclick:()=>setPwDlg(p)},'🔑 Nueva contraseña'))))});
+    body.append(h('tr',null,h('td',null,p.email||'—',isMe?h('span',{class:'muted'},' (tú)'):null),h('td',null,nm),h('td',null,isMe?h('span',{class:'muted'},'—'):pwCell(p)),h('td',null,role),h('td',null,mod),h('td',null,h('button',{type:'button',class:'btn-acc',onclick:async()=>{const {error}=await S.sb.from('profiles').update({display_name:nm.value.trim()||null,role:role.value,model_id:mod.value||null}).eq('user_id',p.user_id);if(error)toast('No se pudo guardar: '+error.message);else{toast('Acceso guardado');accRows=null;S.sb.from('profiles').select('user_id,email,display_name,role').then(({data})=>{S.people=data||[]});rerender()}}},'Guardar'),' ',isMe?null:h('button',{type:'button',title:'Poner una contraseña nueva a esta persona',onclick:()=>setPwDlg(p)},'🔑 Nueva contraseña'),' ',h('button',{type:'button',title:'Copia un mensaje con el enlace de la app (con su email ya puesto), sus datos de acceso y la guía para instalarla en el móvil',onclick:()=>copyAccess(p)},'🔗 Copiar acceso'))))});
   root.append(h('div',{class:'wrap',style:'max-width:none'},
+    h('div',{class:'toolbar',style:'border:none;padding:0 0 10px;gap:8px'},h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appUrl());toast('Link de la app copiado')}},'🔗 Copiar link de la app'),h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appUrl()+'#instalar');toast('Link de la guía copiado')}},'📲 Copiar guía para instalarla en el móvil')),
     newAccessForm(),
     h('p',{class:'muted',style:'max-width:70ch'},'Solo tú creas las cuentas. Rellena email, contraseña y creadora, pulsa “Crear acceso” y pásale esos datos a la persona. Una Modelo solo ve su app y el contenido de la creadora asignada. Las contraseñas que pones aquí quedan visibles solo para admins; si la persona la cambia ella misma, deja de mostrarse.'),
     h('div',{style:'overflow-x:auto'},h('table',{class:'simple'},h('thead',null,h('tr',null,h('th',null,'Email'),h('th',null,'Nombre'),h('th',null,'Contraseña'),h('th',null,'Rol'),h('th',null,'Creadora'),h('th',null,''))),body)),
@@ -2709,11 +2791,41 @@ $('#themeBtn').addEventListener('click',()=>{const t=document.body.dataset.t==='
 $('#menuBtn').addEventListener('click',()=>document.body.classList.toggle('open'));
 $('#scrim').addEventListener('click',()=>document.body.classList.remove('open'));
 $('#setBtn').addEventListener('click',settingsModal);
-window.addEventListener('hashchange',()=>{parseHash();render()});
+
+/* ---------- guía pública: instalar la app en el móvil (#instalar) ---------- */
+const appUrl=()=>location.origin+'/';
+function guideCheck(){const g=$('#guide');if(location.hash!=='#instalar'){if(g)g.remove();return false}showGuide();return true}
+function showGuide(os){let g=$('#guide');if(!g){g=h('div',{id:'guide',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}
+  os=os||(/android/i.test(navigator.userAgent)?'and':'ios');
+  const ico=()=>h('span',{class:'ig-ico'},'E');
+  const phone=(...k)=>h('div',{class:'ig-phone','aria-hidden':'true'},...k);
+  const page=()=>h('div',{class:'ig-page'},h('i',{style:'width:60%'}),h('i'),h('i',{style:'width:80%'}),h('i',{style:'height:40px'}),h('i',{style:'width:70%'}));
+  const shareSvg='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+  const share=hl=>{const e=h('span',{class:hl?'ig-hl':'',style:'display:inline-grid;place-items:center;width:26px;height:26px'});e.innerHTML=shareSvg;return e};
+  const home=()=>h('div',{class:'ig-home'},...Array.from({length:7},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),'Eleve'));
+  const step=(n,title,text,img)=>h('div',{class:'ig-step'},h('div',null,h('span',{class:'ig-num'},n),h('b',null,title),h('span',{class:'t'},text)),img);
+  const ios=[
+    step(1,'Abre el enlace en Safari','Tiene que ser Safari: desde otras apps (Instagram, WhatsApp…) toca «Abrir en Safari».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(false),'▢','⧉'))),
+    step(2,'Toca el botón Compartir','Es el cuadrado con la flecha hacia arriba, abajo en el centro (o arriba a la derecha).',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(true),'▢','⧉'))),
+    step(3,'«Añadir a pantalla de inicio»','Desliza hacia abajo en el menú hasta verla y tócala.',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-sheet'},h('div',{class:'ig-row'},'Copiar','⧉'),h('div',{class:'ig-row'},'Añadir a favoritos','☆'),h('div',{class:'ig-row ig-hl'},'Añadir a pantalla de inicio','⊞'),h('div',{class:'ig-row'},'Buscar en la página','⌕')))),
+    step(4,'Toca «Añadir»','Arriba a la derecha. Deja el nombre «Eleve».',phone(h('div',{style:'display:flex;justify-content:space-between;align-items:center;padding:12px 8px 8px;font-weight:600'},h('span',{style:'color:#3d6fe0;font-weight:400'},'Cancelar'),'Añadir a inicio',h('span',{class:'ig-hl',style:'padding:2px 5px'},'Añadir')),h('div',{style:'display:flex;gap:8px;align-items:center;margin:8px;background:#f4f1f4;border-radius:10px;padding:8px'},ico(),h('div',null,h('div',{style:'font-weight:600'},'Eleve'),h('div',{style:'color:#8a8396'},location.host)))))];
+  const and=[
+    step(1,'Abre el enlace en Chrome','Tiene que ser Chrome: desde otras apps toca «Abrir en Chrome».',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{style:'font-size:14px;padding:0 4px'},'⋮')),page())),
+    step(2,'Toca los tres puntos ⋮','Arriba a la derecha.',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{class:'ig-hl',style:'font-size:14px;padding:0 6px'},'⋮')),page())),
+    step(3,'«Añadir a pantalla de inicio»','Puede llamarse también «Instalar aplicación».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-menu'},h('div',null,'Nueva pestaña'),h('div',null,'Historial'),h('div',{class:'ig-hl'},'Añadir a pantalla de inicio'),h('div',null,'Compartir…')))),
+    step(4,'Toca «Añadir» (o «Instalar»)','Si te pregunta dónde ponerla, elige «Añadir automáticamente».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-dlg'},h('div',{style:'font-weight:600;margin-bottom:8px'},'Añadir a pantalla de inicio'),h('div',{style:'display:flex;gap:8px;align-items:center'},ico(),'Eleve'),h('div',{style:'display:flex;justify-content:flex-end;gap:10px;margin-top:10px'},h('span',{style:'color:#8a8396'},'Cancelar'),h('span',{class:'ig-hl',style:'padding:2px 6px'},'Añadir')))))];
+  const tabs=h('div',{class:'ig-tabs',role:'tablist'},h('button',{type:'button',role:'tab','aria-selected':String(os==='ios'),class:os==='ios'?'on':'',onclick:()=>showGuide('ios')},' iPhone'),h('button',{type:'button',role:'tab','aria-selected':String(os==='and'),class:os==='and'?'on':'',onclick:()=>showGuide('and')},'Android'));
+  g.replaceChildren(h('div',{class:'ig-wrap'},
+    h('div',{class:'ig-hero'},h('span',{class:'ig-ico',style:'width:52px;height:52px;border-radius:14px;font-size:26px'},'E'),h('div',null,h('h1',null,'Instala la app en tu móvil'),h('p',null,'4 toques y la tendrás en tu pantalla de inicio, como cualquier otra app.'))),
+    tabs,...(os==='ios'?ios:and),
+    step('✓','¡Listo!','Ya tienes «Eleve» en tu pantalla de inicio. Ábrela desde ahí siempre: entra directa y a pantalla completa.',phone(home())),
+    h('div',{class:'ig-done'},h('a',{class:'ig-btn',href:'/'},'Ir a la app →'))))}
+window.addEventListener('hashchange',()=>{if(guideCheck())return;parseHash();render()});
 document.body.dataset.t=ls.get('crm:theme','dark');
+guideCheck();
 /* ---------- auth + boot (Vercel + Supabase) ---------- */
 function authScreen(mode,msg,isErr){const a=$('#auth');a.classList.add('on');const name=window.AGENCY_NAME||'Agency CRM';
-  const email=h('input',{id:'au_email',type:'email',autocomplete:'email',required:true}),pw=h('input',{id:'au_pw',type:'password',autocomplete:mode==='signup'?'new-password':'current-password',required:mode!=='reset',minlength:mode==='signup'?'8':null});
+  const email=h('input',{id:'au_email',type:'email',autocomplete:'email',required:true,value:new URLSearchParams(location.search).get('email')||''}),pw=h('input',{id:'au_pw',type:'password',autocomplete:mode==='signup'?'new-password':'current-password',required:mode!=='reset',minlength:mode==='signup'?'8':null});
   const note=h('div',{class:'auth-msg'+(isErr?' err':''),role:'status'},msg||'');
   const btn=h('button',{type:'submit',class:'btn-acc',style:'width:100%;padding:10px;margin-top:8px'},mode==='signup'?'Crear cuenta':mode==='reset'?'Enviar email':'Entrar');
   const say=(t,err)=>{note.textContent=t;note.className='auth-msg'+(err?' err':'')};
@@ -2725,8 +2837,8 @@ function authScreen(mode,msg,isErr){const a=$('#auth');a.classList.add('on');con
   a.replaceChildren(h('div',{class:'auth-card'},
     h('div',{class:'auth-head'},h('span',{class:'auth-logo'},name.slice(0,1).toUpperCase()),h('div',null,h('b',{style:'font-size:16px;display:block'},mode==='signup'?'Crear cuenta':mode==='reset'?'Recuperar contraseña':'Iniciar sesión'),h('span',{class:'muted',style:'font-size:12px'},name))),
     h('form',{class:'auth-box',onsubmit:submit},h('label',{for:'au_email'},'Email'),email,mode==='reset'?null:[h('label',{for:'au_pw'},'Contraseña'),pw],btn,note),
-    h('div',{class:'auth-links'},mode==='login'?[h('span'),h('button',{type:'button',onclick:()=>authScreen('reset')},'¿Olvidaste la contraseña?')]:h('button',{type:'button',onclick:()=>authScreen('login')},'← Volver a iniciar sesión'))));
-  email.focus()}
+    h('div',{class:'auth-links'},mode==='login'?[h('a',{href:'#instalar'},'📲 Instalar en el móvil'),h('button',{type:'button',onclick:()=>authScreen('reset')},'¿Olvidaste la contraseña?')]:h('button',{type:'button',onclick:()=>authScreen('login')},'← Volver a iniciar sesión'))));
+  if(!email.value)email.focus();else pw.focus()}
 function gateScreen(title,text){const a=$('#auth');a.classList.add('on');a.replaceChildren(h('div',{class:'auth-card'},h('div',{class:'auth-box'},h('b',{style:'font-size:15px'},title),h('p',{class:'muted',style:'margin:4px 0 10px'},text),h('button',{type:'button',onclick:()=>S.sb.auth.signOut()},'Cerrar sesión'))))}
 let starting=false;
 async function startSession(session){if(starting||S.user)return;starting=true;
