@@ -1,7 +1,6 @@
 {
   "name": "Eleve Creators",
   "short_name": "Eleve",
-  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#faf7f5",
