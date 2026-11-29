@@ -4,4 +4,4 @@
 // No pongas aquí nunca ninguna clave secreta (sb_secret_ / service_role).
 window.SB_URL = "https://jlayspupohmyejbnldgk.supabase.co";
 window.SB_KEY = "sb_publishable_CfpMO_vDqkpVhER9H6wWEA_QyPNTSuH";
-window.AGENCY_NAME = "Agency CRM";
+window.AGENCY_NAME = "Eleve Creators";
