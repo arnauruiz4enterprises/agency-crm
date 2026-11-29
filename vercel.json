@@ -31,7 +31,7 @@
   "rewrites": [
     {
       "source": "/app/:slug([^/.]+)",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/",
