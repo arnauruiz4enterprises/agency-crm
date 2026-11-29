@@ -574,6 +574,7 @@ button,.fbtn,input,select,textarea{border-radius:var(--radius)}
 .dlg{border-radius:16px}
 
 /* ===== Guía «Instalar la app» ===== */
+body.guide-on>*:not(#guide){display:none!important}
 #guide{position:fixed;inset:0;z-index:100;overflow:auto;background:#faf7f5;color:#1e1a2b;font:15px/1.5 var(--font);color-scheme:light}
 #guide .ig-wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
 #guide .ig-hero{background:radial-gradient(120% 140% at 100% 0%,#db5a8259 0%,#db5a8200 55%),#1e1a2b;color:#fff;border-radius:24px;padding:22px;display:flex;gap:14px;align-items:center}
@@ -595,7 +596,7 @@ button,.fbtn,input,select,textarea{border-radius:var(--radius)}
 #guide .ig-sheet{position:absolute;left:0;right:0;bottom:0;background:#f4f1f4;border-radius:16px 16px 0 0;padding:10px 8px;display:grid;gap:5px}
 #guide .ig-row{background:#fff;border-radius:8px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center}
 #guide .ig-ico{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#db5a82,#f0896c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
-#guide .ig-home{position:absolute;inset:0;background:linear-gradient(160deg,#2a2240,#5b3a5e 55%,#e0838f);padding:26px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;align-content:start}
+#guide .ig-home{position:absolute;inset:0;background:linear-gradient(160deg,#2a2240,#5b3a5e 55%,#e0838f);padding:30px 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;align-content:start}
 #guide .ig-app{display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-size:8px}
 #guide .ig-app i{width:28px;height:28px;border-radius:8px;background:#ffffff40;display:block}
 #guide .ig-menu{position:absolute;right:6px;top:30px;width:118px;background:#fff;border-radius:8px;box-shadow:0 6px 18px #0003;padding:4px 0}
@@ -2794,20 +2795,20 @@ $('#setBtn').addEventListener('click',settingsModal);
 
 /* ---------- guía pública: instalar la app en el móvil (#instalar) ---------- */
 const appUrl=()=>location.origin+'/';
-function guideCheck(){const g=$('#guide');if(location.hash!=='#instalar'){if(g)g.remove();return false}showGuide();return true}
-function showGuide(os){let g=$('#guide');if(!g){g=h('div',{id:'guide',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}
+function guideCheck(){const g=$('#guide');if(location.hash!=='#instalar'){if(g)g.remove();document.body.classList.remove('guide-on');return false}showGuide();return true}
+function showGuide(os){document.body.classList.add('guide-on');let g=$('#guide');if(!g){g=h('div',{id:'guide',role:'dialog','aria-label':'Instalar la app en el móvil'});document.body.append(g)}
   os=os||(/android/i.test(navigator.userAgent)?'and':'ios');
   const ico=()=>h('span',{class:'ig-ico'},'E');
   const phone=(...k)=>h('div',{class:'ig-phone','aria-hidden':'true'},...k);
   const page=()=>h('div',{class:'ig-page'},h('i',{style:'width:60%'}),h('i'),h('i',{style:'width:80%'}),h('i',{style:'height:40px'}),h('i',{style:'width:70%'}));
   const shareSvg='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
   const share=hl=>{const e=h('span',{class:hl?'ig-hl':'',style:'display:inline-grid;place-items:center;width:26px;height:26px'});e.innerHTML=shareSvg;return e};
-  const home=()=>h('div',{class:'ig-home'},...Array.from({length:7},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),'Eleve'));
+  const home=()=>h('div',{class:'ig-home'},...Array.from({length:5},()=>h('div',{class:'ig-app'},h('i'),'App')),h('div',{class:'ig-app'},h('span',{class:'ig-ico ig-hl',style:'width:28px;height:28px;color:#fff!important;background:linear-gradient(135deg,#db5a82,#f0896c)'},'E'),'Eleve'));
   const step=(n,title,text,img)=>h('div',{class:'ig-step'},h('div',null,h('span',{class:'ig-num'},n),h('b',null,title),h('span',{class:'t'},text)),img);
   const ios=[
     step(1,'Abre el enlace en Safari','Tiene que ser Safari: desde otras apps (Instagram, WhatsApp…) toca «Abrir en Safari».',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(false),'▢','⧉'))),
     step(2,'Toca el botón Compartir','Es el cuadrado con la flecha hacia arriba, abajo en el centro (o arriba a la derecha).',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-bar'},'‹','›',share(true),'▢','⧉'))),
-    step(3,'«Añadir a pantalla de inicio»','Desliza hacia abajo en el menú hasta verla y tócala.',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-sheet'},h('div',{class:'ig-row'},'Copiar','⧉'),h('div',{class:'ig-row'},'Añadir a favoritos','☆'),h('div',{class:'ig-row ig-hl'},'Añadir a pantalla de inicio','⊞'),h('div',{class:'ig-row'},'Buscar en la página','⌕')))),
+    step(3,'«Añadir a pantalla de inicio»','Desliza hacia abajo en el menú hasta verla y tócala.',phone(h('div',{class:'ig-url'},location.host),page(),h('div',{class:'ig-sheet'},...[['Copiar','⧉'],['Añadir a favoritos','☆'],['Añadir a pantalla de inicio','⊞',1],['Buscar en la página','⌕']].map(([t,i,hl])=>h('div',{class:'ig-row'+(hl?' ig-hl':'')},h('span',null,t),h('span',null,i)))))),
     step(4,'Toca «Añadir»','Arriba a la derecha. Deja el nombre «Eleve».',phone(h('div',{style:'display:flex;justify-content:space-between;align-items:center;padding:12px 8px 8px;font-weight:600'},h('span',{style:'color:#3d6fe0;font-weight:400'},'Cancelar'),'Añadir a inicio',h('span',{class:'ig-hl',style:'padding:2px 5px'},'Añadir')),h('div',{style:'display:flex;gap:8px;align-items:center;margin:8px;background:#f4f1f4;border-radius:10px;padding:8px'},ico(),h('div',null,h('div',{style:'font-weight:600'},'Eleve'),h('div',{style:'color:#8a8396'},location.host)))))];
   const and=[
     step(1,'Abre el enlace en Chrome','Tiene que ser Chrome: desde otras apps toca «Abrir en Chrome».',phone(h('div',{style:'display:flex;align-items:center;gap:4px;margin:10px 8px 0'},h('div',{class:'ig-url',style:'margin:0;flex:1'},location.host),h('span',{style:'font-size:14px;padding:0 4px'},'⋮')),page())),
