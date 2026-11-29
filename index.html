@@ -11,17 +11,20 @@
 <style>
 /* Layout idea: gold rail on the left, dark working surface, dense Airtable-like lists driven by config. */
 :root{
-  --page:#0a0a0a;--band:#141414;--chrome:#0f0f0f;--border:#3a3a3a;--line:#2a2a2a;
-  --text:#fafafa;--text2:#9a9a9a;--hover:#161616;--accent:#d4af37;--accent-ink:#0a0a0a;--link:#6cb6ff;
-  --sel:#d4af3724;--danger:#e5484d;--ok:#20c933;--chip-bg:#24262b;--chip-fg:#aab2c0;
-  --rail:#d4af37;--rail-ink:#0a0a0a;--rail-hover:#0000001a;--rail-active:#00000029;
-  --good-bg:#1d4a2a;--bad-bg:#5a2024;--warn-bg:#5a4212;--scrim:#00000099;
+  /* Eleve Creators: tinta berenjena + rosa coral. Modo noche (por defecto) */
+  --page:#13101b;--band:#1b1725;--chrome:#17131f;--border:#3b3349;--line:#2a2436;
+  --text:#f6f2f7;--text2:#a59cb2;--hover:#221c2e;--accent:#e8729a;--accent-ink:#ffffff;--link:#8fb4ff;
+  --grad:linear-gradient(135deg,#db5a82,#f0896c);
+  --sel:#e8729a29;--danger:#ff6b78;--ok:#34c97a;--chip-bg:#2a2438;--chip-fg:#c9c0d6;
+  --rail:#1e1a2b;--rail-ink:#f3eef5;--rail-hover:#ffffff12;--rail-active:#db5a8238;
+  --good-bg:#173d2c;--bad-bg:#4d1d2a;--warn-bg:#4a3414;--scrim:#00000099;--radius:8px;
   --font:"Geist",-apple-system,"Segoe UI",system-ui,sans-serif;
   color-scheme:dark;
 }
 body[data-t="light"]{
-  --page:#fff;--band:#f4f4f4;--chrome:#fff;--border:#c4c4c4;--line:#e4e4e4;--text:#0a0a0a;--text2:#5c5c5c;
-  --hover:#f5f5f5;--sel:#d4af372e;--chip-bg:#eef0f6;--chip-fg:#3d4759;--good-bg:#dff5e3;--bad-bg:#fde3e4;--warn-bg:#fdefd2;--link:#0b62c4;--scrim:#00000059;
+  /* modo día */
+  --page:#ffffff;--band:#f8f3f1;--chrome:#ffffff;--border:#dcd2cf;--line:#eee6e3;--text:#1e1a2b;--text2:#6b6478;
+  --hover:#fbf4f3;--accent:#c8466f;--sel:#db5a8221;--chip-bg:#f1ecf6;--chip-fg:#4a4360;--good-bg:#e1f4e9;--bad-bg:#fde4e8;--warn-bg:#fdefd8;--link:#2f5fd0;--scrim:#1e1a2b59;--danger:#d93a49;--ok:#1e9e61;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -319,11 +322,11 @@ table.simple th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;col
 
 /* model app (Content Hub) */
 body.mview #rail,body.mview header,body.mview .tabs{display:none}
-body.mview #view{padding:0;background:#f7f5ef}
-body.mview .dlg{background:#fff;color:#1d2340;border-color:#ece7da}
+body.mview #view{padding:0;background:#faf7f5}
+body.mview .dlg{background:#fff;color:#1e1a2b;border-color:#eee6e3}
 body.mview .dlg .muted{color:#7a7f8f}
-body.mview .dlg button{color:#1d2340;border-color:#d9d3c2}
-body.mview .dlg .btn-acc{color:#fff;background:#232a4a;border-color:#232a4a}
+body.mview .dlg button{color:#1e1a2b;border-color:#e4d9d6}
+body.mview .dlg .btn-acc{color:#fff;background:linear-gradient(135deg,#db5a82,#f0896c);border-color:transparent}
 .ma{--ma-bg:#f7f5ef;--ma-card:#fff;--ma-ink:#1d2340;--ma-sub:#7a7f8f;--ma-gold1:#c9a94e;--ma-gold2:#e8d9a0;--ma-navy:#232a4a;--ma-line:#ece7da;--ma-red:#e5484d;--ma-redbg:#fdecec;color:var(--ma-ink);background:var(--ma-bg);min-height:100%;font:14px/1.45 var(--font);color-scheme:light;padding-bottom:110px}
 .ma-top{background:var(--ma-navy);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;position:sticky;top:0;z-index:5}
 .ma .ma-top button{border:none;color:#fff;background:none;padding:5px 10px}
@@ -541,6 +544,26 @@ body.mview .dlg .btn-acc{color:#fff;background:#232a4a;border-color:#232a4a}
 .ma.v2 .ma-frm,.ma.v2 .ma-fretry,.ma.v2 .ma-x{background:#f3eff8}
 .ma.v2 .ma-sheet>div{border-radius:26px 26px 0 0}
 .ma.v2 .ma-type{border-radius:18px;border-color:var(--ma-line)}
+
+/* ===== Estilo Eleve Creators (CRM, día y noche) ===== */
+button,.fbtn,input,select,textarea{border-radius:var(--radius)}
+.btn-acc{background:var(--grad);border-color:transparent;color:#fff}
+.btn-acc:hover{background:var(--grad);filter:brightness(1.06)}
+.badge{background:var(--grad);color:#fff;border-radius:999px;padding:0 6px}
+.chip{border-radius:6px}
+.chip.g{border-radius:999px}
+#rail{border-right:1px solid #ffffff10}
+#rail .brand{padding:18px 16px}
+#rail .logo{width:30px;height:30px;border-radius:9px;background:var(--grad);color:#fff;font-size:14px}
+#rail .sec{color:#ffffff80}
+#rail a.nav{border-radius:10px;border-left:none;margin:1px 0;padding-left:24px;color:#e9e3ee}
+#rail a.nav.on{background:var(--rail-active);color:#fff;box-shadow:inset 3px 0 0 #f0896c}
+#rail .me{border-top-color:#ffffff1a}
+#rail .me button{border-color:#ffffff33}
+#rail .av{border-radius:50%;background:var(--grad);color:#fff}
+.tabs a{border-radius:10px 10px 0 0}
+.tabs a.on{box-shadow:inset 0 -2px 0 var(--accent)}
+.dlg{border-radius:16px}
 </style>
 </head>
 <body data-t="dark">
@@ -2370,7 +2393,7 @@ function heartBurst(){try{const reduce=matchMedia('(prefers-reduced-motion: redu
   setTimeout(()=>wrap.remove(),2500)}catch(e){}}
 function markDone(r){openModal(h('div',{class:'dlg',style:'width:min(420px,100%)'},h('h2',null,'¿Marcar como grabado?'),h('p',{class:'muted'},'La tarea pasará a "Recorded" y saldrá de tu lista de pendientes.'),h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();if(S.role==='model'){S.sb.rpc('mark_done',{p_id:String(r.id)}).then(({error})=>{if(error){toast(error.message);maNav({screen:'detail',id:r.id});return}else{S.d.content.set(r.id,{...r,status:'Recorded',recorded_date:todayIso()});rerender();setTimeout(heartBurst,80)}})}else{patch('content',r.id,{status:'Recorded',recorded_date:todayIso()});setTimeout(heartBurst,80)}maNav({screen:'list'});toast('Marcado como hecho')}},'Sí, hecho'))))}
 /* diseño v2 en prueba: solo creadoras marcadas design=v2 o con «test» en el nombre */
-const maV2=m=>!!m&&(m.design==='v2'||/test/i.test(m.name||''));
+const maV2=m=>!(m&&m.design==='v1');/* diseño Eleve para todas (design=v1 vuelve al antiguo) */
 function modelApp(v){
   const m=model();const root=h('div',{class:'ma'+(maV2(m)?' v2':'')});v.append(root);
   if(!S.loaded){root.append(h('div',{class:'ma-empty'},'Cargando…'));return}
