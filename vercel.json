@@ -30,6 +30,10 @@
   ],
   "rewrites": [
     {
+      "source": "/app/:slug([^/.]+)",
+      "destination": "/index.html"
+    },
+    {
       "source": "/",
       "missing": [
         {
