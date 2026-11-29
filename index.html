@@ -2504,7 +2504,7 @@ function modelApp(v){
     const tut=rows('tutorials').sort((a,b)=>(+a.order||0)-(+b.order||0));
     root.append(top(back(()=>maNav({screen:'home'})),'Tutoriales'),w);w.append(h('div',{style:'height:14px'}));
     if(!tut.length)w.append(h('div',{class:'ma-empty'},'Todavía no hay tutoriales.'));
-    tut.forEach(t=>w.append(h(t.url?'a':'div',{class:'ma-item',style:'--c:var(--ma-gold1)',href:t.url||null,target:t.url?'_blank':null,rel:t.url?'noopener':null},h('div',{class:'top'},h('div',{class:'ma-ico',style:'--c:var(--ma-navy);color:#fff'},'▶'),h('div',{style:'min-width:0'},h('b',null,t.name||'Tutorial'),t.description?h('div',{style:'font-size:12px;color:var(--ma-sub)'},t.description):null)))));
+    tut.forEach(t=>{const ext=t.url&&/^https?:/i.test(t.url);w.append(h(t.url?'a':'div',{class:'ma-item',style:'--c:var(--ma-gold1)',href:t.url||null,target:ext?'_blank':null,rel:ext?'noopener':null},h('div',{class:'top'},h('div',{class:'ma-ico',style:'--c:var(--ma-navy);color:#fff'},'▶'),h('div',{style:'min-width:0'},h('b',null,t.name||'Tutorial'),t.description?h('div',{style:'font-size:12px;color:var(--ma-sub)'},t.description):null))))});
   }else if(ma.screen==='proposals'){
     const pr=mine('proposals').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))||String(b.name||'').localeCompare(String(a.name||''),undefined,{numeric:true}));
     root.append(top(back(()=>maNav({screen:'home'})),'Mis Propuestas'),w);w.append(h('div',{style:'height:14px'}));
