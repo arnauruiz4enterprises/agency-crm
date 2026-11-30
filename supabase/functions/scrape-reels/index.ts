@@ -217,6 +217,7 @@ async function saveJob(id: string, data: any) {
 
 async function tick() {
   const deadline = Date.now() + BUDGET_MS;
+  if (!Deno.env.get("APIFY_TOKEN")) throw new Error("Falta APIFY_TOKEN en Supabase → Edge Functions → Secrets");
   const { data: jobs, error } = await sb.from("docs").select("id,data").eq("col", "scrape_jobs").in("data->>status", ["Queued", "Running"]);
   if (error) throw error;
   const { data: insp } = await sb.from("docs").select("id,data").eq("col", "inspo");
