@@ -64,3 +64,28 @@ begin
 end $$;
 revoke all on function public.mark_done(text) from public;
 grant execute on function public.mark_done(text) to authenticated;
+
+-- OnlyFans: la modelo sube a la carpeta de Drive de la tarea (raw_drive) y marca "Hecho" sin adjuntar en la app.
+create or replace function public.mark_done_drive(p_id text) returns void
+language plpgsql security definer set search_path = public as $f$
+declare d jsonb; redo int;
+begin
+  select data into d from public.docs
+   where col = 'content' and id = p_id and model = public.my_model()
+     and data->>'status' in ('Instructions Added', 'Not Approved')
+     and data->>'type' in ('Chatting Sales Content','OF Post','OF Story','OF Custom Content')
+     and coalesce(data->>'raw_drive','') ~ '^https?://'
+   for update;
+  if d is null then raise exception 'Esta tarea no tiene carpeta de Drive'; end if;
+  select count(*) into redo from jsonb_array_elements(case when jsonb_typeof(d->'raw_files') = 'array' then d->'raw_files' else '[]'::jsonb end) e
+   where coalesce((e->>'redo')::boolean, false);
+  if redo > 0 then raise exception 'Tienes % archivo(s) marcados para repetir: quítalos y sube los nuevos', redo; end if;
+  update public.docs
+     set data = data || jsonb_build_object('status', 'Recorded', 'recorded_date', to_char(now(), 'YYYY-MM-DD'), 'raw_via_drive', true)
+                     || case when d->>'status' = 'Not Approved' then jsonb_build_object('corrected_date', to_char(now(), 'YYYY-MM-DD')) else '{}'::jsonb end,
+         updated_at = now(), updated_by = auth.uid()
+   where col = 'content' and id = p_id;
+end $f$;
+revoke all on function public.mark_done_drive(text) from public;
+revoke execute on function public.mark_done_drive(text) from anon;
+grant execute on function public.mark_done_drive(text) to authenticated;
