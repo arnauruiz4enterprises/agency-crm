@@ -616,6 +616,8 @@ body.guide-on>*:not(#guide){display:none!important}
 .cred-val{display:flex;gap:6px;align-items:center}
 .cred-otp{font:600 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--accent)}
 @media (max-width:560px){.cred-row{grid-template-columns:1fr}}
+.pprog{display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-size:11px;font-weight:600;opacity:.8}.pprog .trk{display:block;width:46px;height:5px;border-radius:3px;background:rgba(127,127,127,.28);overflow:hidden}.pprog .trk i{display:block;height:100%;background:#20c933;border-radius:3px}
+.tdone{width:auto!important;margin:0 6px 0 0;accent-color:#20c933;cursor:pointer;flex:none}
 </style>
 </head>
 <body data-t="dark">
@@ -673,7 +675,7 @@ const O={
  task_status:{'To-Do':'#fcb400','In Progress':'#2d7ff9','On Hold':'#ff9eb7','Backlog':'#eeeeee','Done':'#20c933'},
  urgency:{'🆗 Normal':'#20c933','🔥 Urgent':'#f82b60','🧊 Low':'#77d1f3'},
  priority:{'Urgent':'#f82b60','Medium':'#fcb400','Low':'#20c933'},
- project_type:{'Model Project':'#cfdfff','Internal':'#ede2fe','Client':'#ffeab6'},
+ project_type:{'Onboarding':'#ffd6e7','Model Project':'#cfdfff','Internal':'#ede2fe','Client':'#ffeab6','Plantilla':'#e2e8f0'},
  tpl_status:{'Successful':'#20c933','Testing':'#fcb400','Not working':'#f82b60'},
  seen:{'Seen':'#20c933','Not Seen':'#444444'},trial_made:{'Trial Done':'#ff8a00','No Trial':'#444444'},
  removed:{'Not Removed':'#20c933','Removed by IG':'#f82b60','Removed by us':'#fcb400','Copyright':'#8b46ff'},
@@ -840,7 +842,7 @@ const PAGES={
  inspo:{title:'Inspo',sub:'inspiration vault',icon:'🎨',global:true,tabs:[{id:'vault',label:'Inspo Vault',view:'list',cfg:{col:'inspo',noun:'profiles',primary:'handle',global:true,cols:[C('link','IG Profile Link','url',{w:230}),C('models','Models','multi',{from:()=>rows('models').map(m=>m.name).filter(Boolean),w:150}),C('language','Language','select',{o:'country',free:1,w:100}),C('notes','Notes','long',{w:280}),C('tags','Tags','multi',{w:160}),C('owner','Record Owner','multi',{w:170}),C('account_type','Account Type','select',{free:1,w:130}),C('pstatus','Profile Status','select',{o:'profile_status',w:120}),C('added','Date Added','date',{w:110}),C('to_scrape','To Scrape','check',{w:90}),C('latest_reels','Latest Reels to Scrape','number',{w:130})],filters:['models','pstatus','account_type','tags','to_scrape'],group:[],tools:()=>canEdit()?h('button',{type:'button',class:'btn-acc',onclick:scrapeDlg},'🔎 Scrape reels'):'',newRow:()=>({handle:'@handle',account_type:'Normal',added:iso(new Date()),to_scrape:false})}},
    {id:'reels',label:'Scraped Reels',view:'list',cfg:{col:'inspo_reels',noun:'reels',primary:'reel',primaryLabel:'Reel',global:true,cols:[C('thumbnail','Thumbnail','img',{w:90}),C('_viral','Viral ×','number',{ro:1,calc:viralX,w:90,view:r=>{const x=viralX(r);return x==null?h('span',{class:'muted'},'—'):h('span',{class:'chip',style:'background:'+(x>=5?'#f82b60':x>=3?'#ff6f2c':x>=1.5?'#fcb400':'#444444')+';color:#fff',title:'Views de este reel ÷ mediana de views de '+(r.account||'la cuenta')},(x>=3?'🔥 ':'')+x.toFixed(1)+'×')}}),C('reel_url','Reel URL','url',{w:200}),C('platform','Platform','select',{o:'platform',w:110}),C('account','Account','select',{free:1,w:150}),C('account_type','Account Type','select',{free:1,w:120}),C('branding','Branding','multi',{w:130}),C('tags','Tags','multi',{w:150}),C('ig_profile','IG Profile Link','url',{w:200}),C('views','Views','number',{w:100,sum:1}),C('likes','Likes','number',{w:90,sum:1}),C('comments','Comments','number',{w:100,sum:1}),C('caption','Caption','long',{w:260}),C('posted','Posted','date',{w:110}),C('scraped_at','Scraped At','date',{w:110})],filters:['_viral','account','platform','posted','account_type','branding','tags','views','likes'],keepOrder:true,group:[],sort:{k:'views',dir:-1},newRow:()=>({reel:'Reel',scraped_at:iso(new Date())})}}]},
  templates:{title:'Trial Reel Templates',sub:'templates behind the Add Trial Reels button',icon:'🎬',global:true,view:'list',cfg:{col:'templates',noun:'templates',primary:'name',global:true,cols:[C('vertical','Vertical','select',{o:'vertical',free:1,w:150}),C('status','Status','select',{o:'tpl_status',w:120}),C('tags','Tags','multi',{w:160}),C('instructions','Instructions','long',{w:520})],filters:['vertical','status'],group:['vertical'],newRow:()=>({name:'New template',status:'Testing'})}},
- projects:{title:'Projects',sub:'projects & tasks',icon:'',global:true,view:'list',cfg:{col:'projects',noun:'projects',primary:'name',global:true,cols:projCols,filters:['status','urgency','ptype'],group:['status'],newRow:()=>({name:'New project',status:'🟢Active',urgency:'🆗 Normal'})}},
+ projects:{title:'Projects',sub:'projects & tasks',icon:'',global:true,view:'list',cfg:{col:'projects',noun:'projects',primary:'name',global:true,cols:projCols,filters:['status','urgency','ptype'],group:['status'],newRow:()=>({name:'New project',status:'🟢Active',urgency:'🆗 Normal'})},tabs:[{id:'tree',label:'Proyectos y tareas',view:'ptree'},{id:'list',label:'Lista de proyectos',view:'list',cfg:{col:'projects',noun:'projects',primary:'name',global:true,cols:projCols,filters:['status','urgency','ptype'],group:['status'],newRow:()=>({name:'New project',status:'🟢Active',urgency:'🆗 Normal'})}}]},
  tasks:{title:'My Tasks',sub:'projects & tasks · my tasks',icon:'',global:true,tabs:[{id:'today',label:'Today / Overdue',view:'board',f:r=>r.status!=='Done'&&r.due&&r.due<=iso(new Date())},{id:'all',label:'All',view:'board',f:r=>r.status!=='Done'},{id:'done',label:'Done',view:'board',f:r=>r.status==='Done'}]},
  creators:{title:'Model Allocation',sub:'creators on the roster',icon:'',global:true,view:'list',cfg:{col:'models',noun:'creators',primary:'name',global:true,cols:[C('_app','App de la modelo','text',{ro:1,w:230,calc:()=>null,view:r=>h('span',{class:'row',style:'gap:6px;flex-wrap:nowrap'},h('a',{href:appLink(r),target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation()},'/app/'+mSlug(r)),h('button',{type:'button',class:'plain','aria-label':'Copiar link de la app de '+(r.name||''),onclick:e=>{e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(appLink(r));toast('Link copiado')}},'⧉'))}),C('tier','Model Tier','select',{o:'tier',w:110}),C('mstatus','Model Status','select',{o:'model_status',w:130}),C('chatting','Chatting (OF)','select',{o:'chatting',w:130}),C('cd','Creative Director','text',{w:170}),C('editor','Editor','text',{w:150}),C('of_link','OnlyFans','url',{w:220}),C('drive','Drive Folder','url',{w:260}),C('notes','Notes','long',{w:260})],filters:['tier','mstatus'],group:['tier'],newRow:()=>({name:'New creator',mstatus:'Onboarding'})}},
  posting:{title:'Posting',sub:'posting diario por cuenta',icon:'📲',tabs:[['suspended','🚫 Suspended',r=>isSusp(taskAccount(r))],['ig','IG',r=>r.platform==='Instagram'],['yt','YT',r=>r.platform==='YouTube'],['tw','Twitter',r=>r.platform==='Twitter'],['tt','TikTok',r=>r.platform==='TikTok'],['th','Threads',r=>r.platform==='Threads'],['fb','Facebook',r=>r.platform==='Facebook Page'||r.platform==='Facebook']].map(([id,label,scope])=>({id,label,view:PPLAT[id]?'posting':'list',cfg:{col:'actions',noun:'tasks',primary:'name',global:true,cols:actionsCols,scope,filters:['status','platform','action_type','assignee'],group:['status'],newRow:()=>({name:'New task',status:'To Do',action_type:id==='suspended'?'Suspension Fix':'Post',platform:({ig:'Instagram',fb:'Facebook Page',yt:'YouTube',tw:'Twitter',tt:'TikTok',th:'Threads'})[id]||''})}})).concat([{id:'igpost',label:'📸 Posteo IG (beta)',view:'igpost'}])},
@@ -938,6 +940,7 @@ function contentAutoStatus(ref,cname){const c=(ref&&S.d.content.get(ref))||(cnam
   if(st!==c.status)put('content',c.id,{...c,status:st,auto_post:np>0,status_changed:today()},true)}
 let inHook=false;
 function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHook=true;try{
+  if(c==='models'&&row.mstatus==='Onboarding'&&(!prev||prev.mstatus!=='Onboarding')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
     if(c==='variations'&&prev&&!!prev.trial_reels!==!!row.trial_reels)rows('actions').forEach(t=>{if(t.variation_ref!==row.id||!POST_TYPES.includes(t.action_type)||['Done','Posted','Not Done','Cancelled'].includes(t.status)||!!t.trial_reels===!!row.trial_reels)return;const K=KIND[row.trial_reels?'TR':'NR'];put('actions',t.id,{...t,trial_reels:!!row.trial_reels,name:String(t.name||'').replace(/^(Normal Reel|Trial Reel)/,K[0])},true)});
@@ -1504,32 +1507,75 @@ function openSearch(){const q=h('input',{id:'gsearch',placeholder:'Busca vídeos
   draw();openModal(h('div',{class:'dlg',style:'width:min(640px,100%)'},h('h2',null,'Buscar',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),q,res))}
 
 /* ---------- model project: tasks + subtasks ---------- */
-const ptCols=[C('description','Description','long',{w:260}),C('due','Due Date','date',{w:120}),C('status','Status','select',{o:'task_status',w:130}),C('priority','Priority','select',{o:'priority',w:110}),C('assignee','Task Assignee','multi',{from:()=>peopleNames(),free:1,w:220}),C('_parent','Parent Task','text',{ro:1,w:200,calc:r=>{const p=r.parent&&S.d.tasks.get(r.parent);return p?p.name:null}})];
-function projectTree(m,root){const pv=st.ptree||(st.ptree={closed:new Set(),hideDone:false});
+const ptCols=[C('description','Description','long',{w:260}),C('due','Due Date','date',{w:120}),C('status','Status','select',{o:'task_status',w:130}),C('priority','Priority','select',{o:'priority',w:110}),C('assignee','Task Assignee','multi',{from:()=>peopleNames(),free:1,w:220}),C('_parent','Parent Task','text',{ro:1,w:200,calc:r=>{const p=r.parent&&S.d.tasks.get(r.parent);return p?p.name:null}}),C('offset','Día (+N)','number',{w:90}),C('order','Orden','number',{w:80})];
+/* ---------- projects: proyecto → tareas → subtareas (varios niveles), plantillas y onboarding ---------- */
+const PT_MAXDEPTH=4;
+const projTasks=p=>rows('tasks').filter(t=>t.project_id===p.id||(!t.project_id&&t.project&&t.project===p.name&&(!p.model||t.model===p.model)));
+const sortTasks=l=>l.sort((a,b)=>((a.order??1e9)-(b.order??1e9))||((+a.offset||0)-(+b.offset||0))||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.name||'').localeCompare(String(b.name||'')));
+function taskProg(all,id){let d=0,n=0;const walk=x=>all.filter(k=>k.parent===x).forEach(k=>{n++;if(k.status==='Done')d++;walk(k.id)});walk(id);return {d,n}}
+const progChip=(d,n)=>n?h('span',{class:'pprog',title:d+' de '+n+' hechas'},h('span',{class:'trk'},h('i',{style:'width:'+Math.round(d/n*100)+'%'})),h('b',null,d+'/'+n)):null;
+function toggleDone(t,on){put('tasks',t.id,{...t,status:on?'Done':'To-Do',completed:on?todayIso():null})}
+function projectBlock(p,root,pv){const open=!pv.closed.has(p.id);const tasks=projTasks(p);
   const pcfg={col:'projects',noun:'projects',primary:'name',global:true,cols:projCols};projCols.forEach(c=>c._c='projects');
   const tcfg={col:'tasks',noun:'tasks',primary:'name',global:true,cols:ptCols,newRow:()=>({name:'New task',status:'To-Do',priority:'Medium'})};ptCols.forEach(c=>c._c='tasks');
-  const projects=rows('projects').filter(p=>p.ptype==='Model Project'&&(p.model===m.id||(!p.model&&p.name===m.name)));
-  const tb=h('div',{class:'toolbar'},h('label',{style:'display:flex;gap:6px;align-items:center'},h('input',{type:'checkbox',checked:pv.hideDone,style:'width:auto',onchange:e=>{pv.hideDone=e.target.checked;rerender()}}),'Ocultar tareas hechas'),h('span',{style:'flex:1'}),
-    h('button',{type:'button',class:'btn-acc',onclick:()=>newRecord(pcfg,{name:m.name,model:m.id,ptype:'Model Project',status:'🏃🏻‍♀️Permanently Ongoing',urgency:'🆗 Normal'})},'＋ Nuevo proyecto'));
-  root.append(tb);
-  if(!projects.length){root.append(h('div',{class:'empty'},'Esta modelo aún no tiene Model Project. Créalo con “＋ Nuevo proyecto”.'));return}
   const cell=(c,r,cfg)=>{const td=h('div',{class:'cell'+(c.ro?' ro':''),'data-e':c.ro?null:'1',ondblclick:e=>{if(e.target.tagName==='A'||e.target.tagName==='INPUT')return;editCell(td,c,r,cfg)}},h('span',{class:'lbl'},c.l),h('span',null,cellView(c,r)));return td};
-  projects.forEach(p=>{const open=!pv.closed.has(p.id);const tasks=rows('tasks').filter(t=>t.project_id===p.id||(!t.project_id&&t.project===p.name&&t.model===m.id));
-    const plv=h('div',{class:'lv',style:'--cols:300px '+projCols.map(c=>(c.w||140)+'px').join(' ')});
-    plv.append(h('div',{class:'lhead'},h('div',null,'Project'),projCols.map(c=>h('div',null,c.l))));
-    plv.append(h('div',{class:'lrow prow'},h('div',{class:'t'},h('span',{class:'nm'},h('button',{type:'button',class:'tw','aria-label':open?'Plegar tareas':'Desplegar tareas','aria-expanded':String(open),onclick:()=>{open?pv.closed.add(p.id):pv.closed.delete(p.id);rerender()}},open?'▾':'▸'),h('span',null,p.name||'(sin nombre)')),h('button',{type:'button','aria-label':'Abrir proyecto',onclick:()=>recordModal(pcfg,p,false)},'⤢')),projCols.map(c=>cell(c,p,pcfg))));
-    root.append(plv);if(!open)return;
-    const vis=t=>!pv.hideDone||t.status!=='Done';const top=tasks.filter(t=>!t.parent||!tasks.some(x=>x.id===t.parent)).filter(vis);
-    const sortT=l=>l.sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.name||'').localeCompare(String(b.name||'')));
-    const tlv=h('div',{class:'lv tree',style:'--cols:340px '+ptCols.map(c=>(c.w||140)+'px').join(' ')});
-    tlv.append(h('div',{class:'lhead'},h('div',null,'Task Name · '+tasks.filter(vis).length),ptCols.map(c=>h('div',null,c.l))));
-    const row=(t,sub)=>{const kids=sortT(tasks.filter(x=>x.parent===t.id).filter(vis));
-      tlv.append(h('div',{class:'lrow'+(sub?' sub':'')},h('div',{class:'t'},h('span',{class:'nm'},sub?h('span',{class:'muted'},'↳'):null,h('span',null,t.name||'(sin nombre)'),kids.length?h('span',{class:'muted',style:'font-weight:400'},'· '+kids.length):null),
-        h('span',{style:'display:flex;gap:4px'},sub?null:h('button',{type:'button','aria-label':'Añadir subtarea a '+(t.name||''),title:'Añadir subtarea',onclick:()=>newRecord(tcfg,{project_id:p.id,project:p.name,model:m.id,parent:t.id})},'＋'),h('button',{type:'button','aria-label':'Abrir tarea',onclick:()=>recordModal(tcfg,t,false)},'⤢'))),ptCols.map(c=>cell(c,t,tcfg))));
-      if(!sub)kids.forEach(k=>row(k,true))};
-    sortT(top).forEach(t=>row(t,false));
-    tlv.append(h('div',{class:'addrow',onclick:()=>newRecord(tcfg,{project_id:p.id,project:p.name,model:m.id})},'＋ Add task'));
-    root.append(tlv)})}
+  const done=tasks.filter(t=>t.status==='Done').length;
+  const plv=h('div',{class:'lv',style:'--cols:340px '+projCols.map(c=>(c.w||140)+'px').join(' ')});
+  plv.append(h('div',{class:'lhead'},h('div',null,'Project'),projCols.map(c=>h('div',null,c.l))));
+  plv.append(h('div',{class:'lrow prow'},h('div',{class:'t'},h('span',{class:'nm'},h('button',{type:'button',class:'tw','aria-label':open?'Plegar tareas':'Desplegar tareas','aria-expanded':String(open),onclick:()=>{open?pv.closed.add(p.id):pv.closed.delete(p.id);rerender()}},open?'▾':'▸'),h('span',null,p.name||'(sin nombre)'),progChip(done,tasks.length)),h('button',{type:'button','aria-label':'Abrir proyecto',onclick:()=>recordModal(pcfg,p,false)},'⤢')),projCols.map(c=>cell(c,p,pcfg))));
+  root.append(plv);if(!open)return;
+  const vis=t=>!pv.hideDone||t.status!=='Done';const ids=new Set(tasks.map(t=>t.id));
+  const tlv=h('div',{class:'lv tree',style:'--cols:380px '+ptCols.map(c=>(c.w||140)+'px').join(' ')});
+  tlv.append(h('div',{class:'lhead'},h('div',null,'Task Name · '+tasks.filter(vis).length),ptCols.map(c=>h('div',null,c.l))));
+  const preset=extra=>({project_id:p.id,project:p.name,model:p.model||null,...extra});
+  const row=(t,depth)=>{const kids=sortTasks(tasks.filter(x=>x.parent===t.id).filter(vis));const pr=taskProg(tasks,t.id);
+    tlv.append(h('div',{class:'lrow'+(depth?' sub':''),style:depth?'--dep:'+depth:null},h('div',{class:'t'},h('span',{class:'nm',style:depth?'padding-left:'+(depth*18)+'px':null},
+        h('input',{type:'checkbox',class:'tdone',checked:t.status==='Done','aria-label':'Hecha: '+(t.name||''),title:'Marcar como hecha',onchange:e=>toggleDone(t,e.target.checked)}),
+        depth?h('span',{class:'muted'},'↳'):null,h('span',{style:t.status==='Done'?'text-decoration:line-through;opacity:.6':null},t.name||'(sin nombre)'),progChip(pr.d,pr.n)),
+      h('span',{style:'display:flex;gap:4px'},depth<PT_MAXDEPTH?h('button',{type:'button','aria-label':'Añadir subtarea a '+(t.name||''),title:'Añadir subtarea',onclick:()=>newRecord(tcfg,preset({parent:t.id,offset:t.offset??null}))},'＋'):null,h('button',{type:'button','aria-label':'Abrir tarea',onclick:()=>recordModal(tcfg,t,false)},'⤢'))),ptCols.map(c=>cell(c,t,tcfg))));
+    kids.forEach(k=>row(k,depth+1))};
+  sortTasks(tasks.filter(t=>!t.parent||!ids.has(t.parent)).filter(vis)).forEach(t=>row(t,0));
+  tlv.append(h('div',{class:'addrow',onclick:()=>newRecord(tcfg,preset({}))},'＋ Añadir tarea'));
+  root.append(tlv)}
+/* plantilla de onboarding: un proyecto de tipo «Plantilla» con «Onboarding» en el nombre. Sus tareas/subtareas se copian a cada modelo nueva;
+   «Día (+N)» = días desde el inicio del onboarding → fecha límite. */
+const onbTemplate=()=>rows('projects').find(p=>p.ptype==='Plantilla'&&/onboarding/i.test(p.name||''));
+const onbProject=m=>rows('projects').find(p=>p.ptype==='Onboarding'&&p.model===m.id);
+function makeOnbTemplate(){const id=uid();put('projects',id,{name:'Plantilla · Onboarding de modelo',ptype:'Plantilla',status:'⚫ Backlog',urgency:'🆗 Normal',description:'Checklist que se copia a cada modelo nueva. Día (+N) = días desde que empieza su onboarding.'});toast('Plantilla creada: añade las tareas y subtareas del onboarding');return id}
+function startOnboarding(m,quiet){if(!m)return null;const ex=onbProject(m);if(ex){if(!quiet)toast(m.name+' ya tiene su proyecto de onboarding');return ex.id}
+  const tpl=onbTemplate();const T=tpl?projTasks(tpl):[];const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
+  const offs=T.map(t=>+t.offset).filter(n=>!isNaN(n));
+  put('projects',pid,{name,ptype:'Onboarding',model:m.id,status:'🟢Active',urgency:'🆗 Normal',start:iso(start),due:offs.length?iso(addDays(start,Math.max(...offs))):null,description:tpl&&tpl.description?String(tpl.description).replace(/^Checklist que se copia[^.]*\.\s*/,''):null,template_id:tpl?tpl.id:null},true);
+  const map=new Map(T.map(t=>[t.id,uid()]));
+  T.forEach(t=>{const off=t.offset===''||t.offset==null?null:+t.offset;put('tasks',map.get(t.id),{name:t.name||'',description:t.description||null,assignee:arr(t.assignee),priority:t.priority||'Medium',status:'To-Do',project_id:pid,project:name,model:m.id,parent:t.parent&&map.has(t.parent)?map.get(t.parent):null,offset:off,order:t.order??null,due:off==null||isNaN(off)?null:iso(addDays(start,off))},true)});
+  if(!quiet||T.length)toast(T.length?'Onboarding de '+m.name+' creado con '+T.length+' tareas':'Onboarding de '+m.name+' creado (la plantilla está vacía)',4000);
+  return pid}
+function onbPicker(anchor){const L=rows('models').filter(m=>!onbProject(m));if(!L.length)return toast('Todas las modelos ya tienen proyecto de onboarding');
+  openModal(h('div',{class:'dlg',style:'width:min(420px,100%)'},h('h2',null,'Iniciar onboarding'),h('p',{class:'muted'},onbTemplate()?'Se crea «Onboarding · <modelo>» copiando la plantilla, con las fechas contadas desde hoy.':'Todavía no hay plantilla: se creará el proyecto vacío.'),
+    h('div',{style:'display:flex;flex-direction:column;gap:6px;margin-top:8px'},L.map(m=>h('button',{type:'button',class:'btn',onclick:()=>{closeModal();startOnboarding(m)}},(m.name||'')+(m.mstatus?' · '+m.mstatus:'')))),
+    h('div',{class:'actions'},h('button',{type:'button',onclick:closeModal},'Cancelar'))))}
+function projToolbar(pv,extra){return h('div',{class:'toolbar'},extra||null,h('label',{style:'display:flex;gap:6px;align-items:center'},h('input',{type:'checkbox',checked:pv.hideDone,style:'width:auto',onchange:e=>{pv.hideDone=e.target.checked;rerender()}}),'Ocultar tareas hechas'),h('span',{style:'flex:1'}))}
+function projectTree(m,root){const pv=st.ptree||(st.ptree={closed:new Set(),hideDone:false,type:'',showDone:false});
+  const pcfg={col:'projects',noun:'projects',primary:'name',global:true,cols:projCols};
+  const projects=rows('projects').filter(p=>['Model Project','Onboarding'].includes(p.ptype)&&(p.model===m.id||(!p.model&&p.name===m.name)));
+  const tb=projToolbar(pv);tb.append(onbProject(m)?null:h('button',{type:'button',onclick:()=>startOnboarding(m)},'🚀 Iniciar onboarding'),h('button',{type:'button',class:'btn-acc',onclick:()=>newRecord(pcfg,{name:m.name,model:m.id,ptype:'Model Project',status:'🏃🏻‍♀️Permanently Ongoing',urgency:'🆗 Normal'})},'＋ Nuevo proyecto'));
+  root.append(tb);
+  if(!projects.length){root.append(h('div',{class:'empty'},'Esta modelo aún no tiene proyectos. Créalo con “＋ Nuevo proyecto” o “🚀 Iniciar onboarding”.'));return}
+  projects.forEach(p=>projectBlock(p,root,pv))}
+function projectsTreeView(root){const pv=st.ptree||(st.ptree={closed:new Set(),hideDone:false,type:'',showDone:false});
+  const pcfg={col:'projects',noun:'projects',primary:'name',global:true,cols:projCols};
+  const types=['','Onboarding','Model Project','Internal','Client','Plantilla'];
+  const sel=h('select',{style:'width:auto',onchange:e=>{pv.type=e.target.value;rerender()}},types.map(t=>h('option',{value:t,selected:pv.type===t},t||'Todos los tipos')));
+  const tb=projToolbar(pv,sel);
+  tb.insertBefore(h('label',{style:'display:flex;gap:6px;align-items:center'},h('input',{type:'checkbox',checked:pv.showDone,style:'width:auto',onchange:e=>{pv.showDone=e.target.checked;rerender()}}),'Ver proyectos completados'),tb.lastChild);
+  tb.append(onbTemplate()?h('button',{type:'button',onclick:()=>{pv.type='Plantilla';rerender()}},'📋 Plantilla de onboarding'):h('button',{type:'button',onclick:()=>{makeOnbTemplate();pv.type='Plantilla';rerender()}},'📋 Crear plantilla de onboarding'),
+    h('button',{type:'button',onclick:()=>onbPicker()},'🚀 Iniciar onboarding'),h('button',{type:'button',class:'btn-acc',onclick:()=>newRecord(pcfg,{ptype:pv.type&&pv.type!=='Plantilla'?pv.type:'Internal'})},'＋ Nuevo proyecto'));
+  root.append(tb);
+  const rank={'🔥 Urgent':0,'🆗 Normal':1,'🧊 Low':2};const srank={'🟢Active':0,'🏃🏻‍♀️Permanently Ongoing':1,'⏸ Paused':2,'⚫ Backlog':3,'✅ Completed':4};
+  const L=rows('projects').filter(p=>(!pv.type||p.ptype===pv.type)&&(pv.type==='Plantilla'||p.ptype!=='Plantilla')&&(pv.showDone||p.status!=='✅ Completed'))
+    .sort((a,b)=>((srank[a.status]??9)-(srank[b.status]??9))||((rank[a.urgency]??9)-(rank[b.urgency]??9))||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.name||'').localeCompare(String(b.name||'')));
+  if(!L.length){root.append(h('div',{class:'empty'},pv.type==='Plantilla'?'No hay plantillas. Pulsa “📋 Crear plantilla de onboarding”.':'No hay proyectos con este filtro.'));return}
+  L.forEach(p=>projectBlock(p,root,pv))}
 
 /* ---------- content: notes, calendar ---------- */
 function notesView(root){const m=model();if(!m){root.append(h('div',{class:'empty'},'No creators yet.'));return}root.append(h('div',{class:'wrap'},h('h2',null,'Notes'),rich(noteDoc().content,v=>put('notes',m.id,{...noteDoc(),content:v},true))))}
@@ -2833,7 +2879,7 @@ function render(){
   const tabs=$('#tabs');tabs.replaceChildren();let tab=null;if(page.tabs){tab=page.tabs.find(t=>t.id===st.tab)||page.tabs[0];page.tabs.forEach(t=>tabs.append(h('a',{href:'#'+st.route+'-'+t.id,class:t===tab?'on':'',onclick:e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();go(st.route,t.id)}},t.dot?h('span',{class:'dot',style:'background:'+t.dot}):null,t.label)));tabs.style.display='flex'}else tabs.style.display='none';
   const v=$('#view');const keep=v.scrollTop,keepX=v.scrollLeft;v.replaceChildren();v.style.setProperty('--tbh','0px');if(S.role!=='model'&&['pipeline','plan','content'].includes(st.route)){const ab=alertBar();if(ab)v.append(ab)}const node=tab||page;const key=st.route+'/'+(tab?tab.id:'');
   if(S.slow)v.append(h('div',{class:'empty',style:'padding:8px 14px'},'The database is taking long to answer. Data shown may be incomplete.'));
-  document.body.classList.toggle('mview',node.view==='modelapp');try{if(st.route==='knowledge'&&st.tab)kdocView(v,st.tab);else if(node.view==='modelapp')modelApp(v);else if(node.view==='access')accessView(v);else if(node.view==='kimport')kimportView(v);else if(node.view==='list')listView(node.cfg,key,v);else if(node.view==='plan')planView(v);else if(node.view==='notes')notesView(v);else if(node.view==='calendar')calendarView(v);else if(node.view==='pipeline')pipelineView(node,v);else if(node.view==='assign')assignView(v);else if(node.view==='analytics')analyticsView(node,v);else if(node.view==='linkpages')linkPagesView(v);else if(node.view==='posting')postingView(node,v);else if(node.view==='board')boardView(node,v);else if(node.view==='review')reviewView(v);else if(node.view==='igpost')igPostView(v)}catch(e){console.error(e);v.append(h('div',{class:'empty'},'Algo falló al dibujar esta vista: '+((e&&e.message)||e)+' ',h('button',{type:'button',onclick:()=>location.reload()},'Recargar')))}
+  document.body.classList.toggle('mview',node.view==='modelapp');try{if(st.route==='knowledge'&&st.tab)kdocView(v,st.tab);else if(node.view==='modelapp')modelApp(v);else if(node.view==='access')accessView(v);else if(node.view==='kimport')kimportView(v);else if(node.view==='list')listView(node.cfg,key,v);else if(node.view==='ptree')projectsTreeView(v);else if(node.view==='plan')planView(v);else if(node.view==='notes')notesView(v);else if(node.view==='calendar')calendarView(v);else if(node.view==='pipeline')pipelineView(node,v);else if(node.view==='assign')assignView(v);else if(node.view==='analytics')analyticsView(node,v);else if(node.view==='linkpages')linkPagesView(v);else if(node.view==='posting')postingView(node,v);else if(node.view==='board')boardView(node,v);else if(node.view==='review')reviewView(v);else if(node.view==='igpost')igPostView(v)}catch(e){console.error(e);v.append(h('div',{class:'empty'},'Algo falló al dibujar esta vista: '+((e&&e.message)||e)+' ',h('button',{type:'button',onclick:()=>location.reload()},'Recargar')))}
   if(node.view==='modelapp'&&ma.reset){ma.reset=false;v.scrollTop=ma.restoreY||0;ma.restoreY=0}else{v.scrollTop=keep;v.scrollLeft=keepX}
   try{paintSel()}catch(e){}if(st.acc)renderAccDrawer();else if($('#accdr'))closeAccDrawer()}
 $('#searchBtn').addEventListener('click',()=>{if(S.role!=='model')openSearch()});
