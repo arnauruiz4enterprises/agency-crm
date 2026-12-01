@@ -963,6 +963,8 @@ async function accFetchProfiles(ids,manual,force){if(!S.sb||S.role!=='admin'||!i
   catch(e){if(manual)toast('No se pudo leer el perfil: '+(e.message||e))}finally{accProfBusy=false}}
 function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHook=true;try{
   if(c==='accounts'&&row.link&&(!prev||prev.link!==row.link||!prev.platform)){const x=accFromLink(row.link);const upd={};if(x&&x.platform&&row.platform!==x.platform)upd.platform=x.platform;const nm=accAutoName(row,prev);if(nm)upd.name=nm;if(Object.keys(upd).length){put('accounts',row.id,{...row,...upd},true);Object.assign(row,upd)}if(x&&['Instagram','TikTok'].includes(x.platform)&&x.user&&(!row.bio||!row.pfp)){const id=row.id;setTimeout(()=>accFetchProfiles([id],false),300)}}
+  /* si cambia el estado/nombre/branding de una cuenta, las tareas abiertas pasan a la etiqueta nueva (si no, en el selector sale dos veces) */
+  if(c==='accounts'&&prev&&accLabel(prev)!==accLabel(row)){const o=accLabel(prev),nw=accLabel(row);rows('content').forEach(r=>{if(PURGE_ST.includes(r.status))return;const L=arr(r.accounts);if(!L.includes(o))return;put('content',r.id,{...r,accounts:[...new Set(L.map(x=>x===o?nw:x))]},true)})}
   if(c==='models'&&row.mstatus==='Onboarding'&&(!prev||prev.mstatus!=='Onboarding')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
@@ -1251,7 +1253,7 @@ const ACC_PICK=['Running & Posting','Warming Up','Cooling Down','Suspended for A
 /* orden fijo de plataformas en el selector de cuentas */
 const PLAT_ORDER=[/insta/i,/tik\s*tok/i,/you\s*tube/i,/twitter|^x$/i,/facebook/i,/threads/i,/telegram/i,/twitch/i];
 const platRank=p=>{const i=PLAT_ORDER.findIndex(re=>re.test(String(p||'').trim()));return i<0?PLAT_ORDER.length:i};
-function pickPop(anchor,col,cfg,current,multi,onChange){const cur=new Set(current);let opts=col.acc?mine('accounts').filter(accPickable).sort((x,y)=>platRank(x.platform)-platRank(y.platform)||String(accLabel(x)).localeCompare(String(accLabel(y)))).map(accLabel):optionsFor(col,cfg);current.forEach(v=>{if(v&&!opts.includes(v))opts.push(v)});
+function pickPop(anchor,col,cfg,current,multi,onChange){if(col.acc)current=[...new Set(arr(current).map(v=>{const x=accFind(v);return x?accLabel(x):v}))];const cur=new Set(current);let opts=col.acc?mine('accounts').filter(accPickable).sort((x,y)=>platRank(x.platform)-platRank(y.platform)||String(accLabel(x)).localeCompare(String(accLabel(y)))).map(accLabel):optionsFor(col,cfg);current.forEach(v=>{if(v&&!opts.includes(v))opts.push(v)});
   const view=o=>cchip(col,o);const box=h('div');const q=h('input',{class:'search',placeholder:'Buscar…','aria-label':'Buscar opción'});
   let infoEl=null;const info=()=>{if(infoEl)infoEl.textContent='Repeticiones para la modelo: '+repsOf([...cur])+' (la plataforma con más cuentas marcadas)'};
   if(col.acc){const m=model();infoEl=h('div',{class:'hint',style:'padding:2px 8px 6px'});info()}
