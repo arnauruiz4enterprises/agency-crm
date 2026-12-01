@@ -1529,7 +1529,7 @@ function projectBlock(p,root,pv){const open=!pv.closed.has(p.id);const tasks=pro
   tlv.append(h('div',{class:'lhead'},h('div',null,'Task Name · '+tasks.filter(vis).length),ptCols.map(c=>h('div',null,c.l))));
   const preset=extra=>({project_id:p.id,project:p.name,model:p.model||null,...extra});
   const row=(t,depth)=>{const kids=sortTasks(tasks.filter(x=>x.parent===t.id).filter(vis));const pr=taskProg(tasks,t.id);
-    tlv.append(h('div',{class:'lrow'+(depth?' sub':''),style:depth?'--dep:'+depth:null},h('div',{class:'t'},h('span',{class:'nm',style:depth?'padding-left:'+(depth*18)+'px':null},
+    tlv.append(h('div',{class:'lrow'+(depth?' sub':''),style:depth?'--dep:'+depth:null},h('div',{class:'t'},h('span',{class:'nm'},depth>1?h('span',{style:'display:inline-block;flex:none;width:'+((depth-1)*20)+'px'}):null,
         h('input',{type:'checkbox',class:'tdone',checked:t.status==='Done','aria-label':'Hecha: '+(t.name||''),title:'Marcar como hecha',onchange:e=>toggleDone(t,e.target.checked)}),
         depth?h('span',{class:'muted'},'↳'):null,h('span',{style:t.status==='Done'?'text-decoration:line-through;opacity:.6':null},t.name||'(sin nombre)'),progChip(pr.d,pr.n)),
       h('span',{style:'display:flex;gap:4px'},depth<PT_MAXDEPTH?h('button',{type:'button','aria-label':'Añadir subtarea a '+(t.name||''),title:'Añadir subtarea',onclick:()=>newRecord(tcfg,preset({parent:t.id,offset:t.offset??null}))},'＋'):null,h('button',{type:'button','aria-label':'Abrir tarea',onclick:()=>recordModal(tcfg,t,false)},'⤢'))),ptCols.map(c=>cell(c,t,tcfg))));
