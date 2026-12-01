@@ -1247,7 +1247,7 @@ function cellView(col,row){const v=col.calc?col.calc(row):row[col.k];
   if(col.t==='long'){const L=String(v).split('\n').map(x=>x.trim()).filter(Boolean);const f=(L[0]||'').replace(/^(?:[•*-]|\d+[.)])\s+/,'');return richNode(f.length>300?f.slice(0,300)+'…':f,'rt-cell')}
   return String(v).length>180?String(v).slice(0,180)+'…':String(v)}
 /* al elegir cuentas solo salen las que pueden recibir contenido (las ya puestas se mantienen para poder quitarlas) */
-const ACC_PICK=['Running & Posting','Cooling Down','Suspended for Appeal'];const accPickable=a=>ACC_PICK.includes(a.status);
+const ACC_PICK=['Running & Posting','Warming Up','Cooling Down','Suspended for Appeal'];const accPickable=a=>ACC_PICK.includes(a.status);
 /* orden fijo de plataformas en el selector de cuentas */
 const PLAT_ORDER=[/insta/i,/tik\s*tok/i,/you\s*tube/i,/twitter|^x$/i,/facebook/i,/threads/i,/telegram/i,/twitch/i];
 const platRank=p=>{const i=PLAT_ORDER.findIndex(re=>re.test(String(p||'').trim()));return i<0?PLAT_ORDER.length:i};
