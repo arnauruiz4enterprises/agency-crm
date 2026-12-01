@@ -663,7 +663,7 @@ const O={
  content_status:{'Raw Content':'#18bfff','Template':'#444444','To Do':'#ffd66e','Instructions Added':'#b87503','Recorded':'#2750ae','Edited':'#8b46ff','Not Approved':'#ff6f2c','Approved':'#fcb400','Semi-Posted':'#93e088','Posted':'#20c933','Completed':'#0f9d58','Not Done':'#f82b60','Archived':'#338a17','Proposal':'#444444'},
  account_status:{'Running & Posting':'#20c933','Paused & Inactive':'#fcb400','Warming Up':'#d0f0fd','Cooling Down':'#2d7ff9','Pending':'#ede2fe','Suspended for Appeal':'#f82b60','Suspended Selfie Loop':'#ba1e45','Verification Pending (NO USE)':'#d1f7c4','Login Issue':'#cccccc','Managed By Model':'#ffa981','IG Posting Restriction':'#ff9eb7','Backup Running':'#93e088','Private Account Back Up':'#9cc7ff','Private Funneling':'#cfdfff','Disabled':'#444444'},
  health:{'✅ No Flags':'#20c933','Account Suspended / Log in Issue':'#444444','Search Ban':'#f82b60','Shadowban':'#ff6f2c','Reach Limit':'#fcb400','Action Block':'#ba1e45'},
- platform:{'Instagram':'#f82b60','TikTok':'#20d9d2','Twitter':'#77d1f3','YouTube':'#e5484d','Facebook Page':'#2750ae','Twitch':'#8b46ff','Threads':'#cccccc','Snapchat':'#ffd66e','Reddit':'#ff6f2c'},
+ platform:{'Instagram':'#f82b60','TikTok':'#20d9d2','Twitter':'#77d1f3','YouTube':'#e5484d','Facebook Page':'#2750ae','Twitch':'#8b46ff','Threads':'#cccccc','Snapchat':'#ffd66e','Reddit':'#ff6f2c','Telegram':'#2aa1da'},
  verified:{'Verified':'#2d7ff9','Not Verified':'#444444','verification pending':'#ffd66e'},
  country:{'USA':'#d0f0fd','ESP':'#cfdfff','GER':'#c2f5e9','UAE':'#d1f7c4'},
  vertical:{'POV':'#d1f7c4','Q&A':'#fee2d5','FUNNY':'#93e088','Podcast':'#d0f0fd','Fake Stream':'#ffeab6','TALKING':'#ffdaf6','POSING':'#ede2fe','DANCE':'#eeeeee','Lip Sync':'#9cc7ff','TRENDS':'#ffa981','REACTIONS':'#f99de2','OMEGLE':'#2d7ff9','GRWM':'#338a17','VLOG':'#0b76b7','BEFORE & AFTER':'#ba1e45','YOUTUBE REACTIONS':'#d74d26','Caption':'#cfdfff','STORY TELLING':'#72ddc3','GYM':'#0b76b7','TRY ON HAUL':'#666666','CARRUSELL':'#06a09b','contenido crudo':'#cdb0ff','OF MMPPV':'#d0f0fd','OF CUSTOM':'#c2f5e9','OF BUNDLE':'#d1f7c4','OF MM':'#cfdfff','OF SCRIPT':'#ede2fe','Other':'#6b1cb0'},
@@ -828,7 +828,7 @@ const contentTab=(id,label,dot,types,defSt,group,extra)=>({id,label,dot,view:'li
 
 const PAGES={
  plan:{title:'Plan',sub:'plan · project, situation, next steps, scorecard',icon:'🎯',view:'plan'},
- accounts:{title:'Accounts',sub:'accounts + status',icon:'📊',tabs:[['platform','Platform','platform'],['status','Status','status'],['tests','Current Tests','tests']].map(([id,label,g])=>({id,label,view:'list',cfg:{col:'accounts',noun:'accounts',primary:'name',cols:accCols,filters:['status','platform','country','branding'],group:[g],newRow:()=>({status:'Pending',name:'New Account'})}}))},
+ accounts:{title:'Accounts',sub:'accounts + status',icon:'📊',tabs:[['platform','Platform','platform'],['status','Status','status'],['tests','Current Tests','tests']].map(([id,label,g])=>({id,label,view:'list',cfg:{col:'accounts',noun:'accounts',primary:'name',cols:accCols,filters:['status','platform','country','branding'],group:[g],newRow:()=>({status:'Pending',name:'New Account'}),tools:data=>S.role==='admin'?h('button',{type:'button',title:'Lee la foto de perfil y la bio de las cuentas de Instagram y TikTok que no las tienen',onclick:()=>{const L=(data||[]).filter(a=>{const x=accFromLink(a.link);return x&&x.user&&['Instagram','TikTok'].includes(x.platform)&&(!a.bio||!a.pfp)}).map(a=>a.id).slice(0,40);if(!L.length)return toast('Todas las cuentas de Instagram/TikTok visibles ya tienen foto y bio');accFetchProfiles(L,true)}},'🖼️ Foto y bio'):''}}))},
  pipeline:{title:'Pipeline',sub:'account pipeline',icon:'⚙️',tabs:[{id:'reels',label:'⚙️ Normal Reels',view:'pipeline',types:['Short Form'],trial:false},{id:'trial',label:'🎬 Trial Reels',view:'pipeline',types:['Short Form'],trial:true},{id:'stories',label:'📖 Stories',view:'pipeline',types:['Stories']},{id:'assign',label:'🗓️ Content Assignment',view:'assign'}]},
  content:{title:'Content',sub:'content prep',icon:'🎬',tabs:[{id:'notes',label:'📝 Notes',view:'notes'},{id:'calendar',label:'📅 Calendar',view:'calendar'},
    contentTab('short-form','Short Form','#8b46ff',['Short Form'],ST_ACTIVE),contentTab('stories','Stories','#9cc7ff',['Stories'],ST_ACTIVE),contentTab('of','OF','#2d7ff9',OF_TYPES,ST_OPEN,['type','status']),contentTab('yt','YT','#e5484d',['Youtube','Youtube Long Form'],ST_OPEN),
@@ -939,7 +939,30 @@ function contentAutoStatus(ref,cname){const c=(ref&&S.d.content.get(ref))||(cnam
   let st=c.status;if(np>0)st=npend>0?'Semi-Posted':'Posted';else if(c.auto_post&&c.status!=='Approved')st='Approved';
   if(st!==c.status)put('content',c.id,{...c,status:st,auto_post:np>0,status_changed:today()},true)}
 let inHook=false;
+/* ---------- Accounts: con solo pegar el link → plataforma y nombre (username); bio y foto con el scraper (IG/TikTok) ---------- */
+function accFromLink(link){try{const u=new URL(String(link||'').trim());const host=u.hostname.replace(/^www\.|^m\.|^mobile\./,'');const seg=u.pathname.split('/').filter(Boolean);const s0=seg[0]||'';
+  if(/(^|\.)instagram\.com$/.test(host))return !s0||['reel','reels','p','tv','stories','explore','share'].includes(s0)?{platform:'Instagram'}:{platform:'Instagram',user:s0};
+  if(/(^|\.)tiktok\.com$/.test(host))return s0.startsWith('@')?{platform:'TikTok',user:s0.slice(1)}:{platform:'TikTok'};
+  if(/(^|\.)youtube\.com$|^youtu\.be$/.test(host))return s0.startsWith('@')?{platform:'YouTube',user:s0.slice(1)}:(['c','user'].includes(s0)&&seg[1])?{platform:'YouTube',user:seg[1]}:{platform:'YouTube'};
+  if(/(^|\.)(x|twitter)\.com$/.test(host))return s0&&!['i','home','intent','share'].includes(s0)?{platform:'Twitter',user:s0}:{platform:'Twitter'};
+  if(/(^|\.)threads\.(net|com)$/.test(host))return s0.startsWith('@')?{platform:'Threads',user:s0.slice(1)}:{platform:'Threads'};
+  if(/(^|\.)twitch\.tv$/.test(host))return s0?{platform:'Twitch',user:s0}:{platform:'Twitch'};
+  if(/(^|\.)snapchat\.com$/.test(host))return seg[0]==='add'&&seg[1]?{platform:'Snapchat',user:seg[1]}:{platform:'Snapchat'};
+  if(/(^|\.)reddit\.com$/.test(host))return ['u','user'].includes(s0)&&seg[1]?{platform:'Reddit',user:seg[1]}:{platform:'Reddit'};
+  if(/(^|\.)(facebook|fb)\.com$/.test(host))return s0&&!['share','profile.php','people','pages','groups','watch'].includes(s0)?{platform:'Facebook Page',user:s0}:{platform:'Facebook Page'};
+  if(/^t\.me$|(^|\.)telegram\.me$/.test(host))return s0?{platform:'Telegram',user:s0}:{platform:'Telegram'};
+}catch(e){}return null}
+const ACC_SUF={TikTok:'TT',YouTube:'YT',Twitter:'X',Threads:'Threads',Twitch:'Twitch','Facebook Page':'FB',Snapchat:'Snap',Reddit:'Reddit',Telegram:'TG'};
+function accAutoName(row,prev){const x=accFromLink(row.link);if(!x||!x.user)return null;const m=row.model&&S.d.models.get(row.model);const nm=String(row.name||'').trim();
+  const prevX=prev&&accFromLink(prev.link);const placeholder=!nm||/^new account$/i.test(nm)||/\(copia\)$/i.test(nm)||(m&&nm.toLowerCase()===String(m.name||'').toLowerCase())||(prevX&&prevX.user&&nm.toLowerCase().startsWith(prevX.user.toLowerCase()));
+  if(!placeholder)return null;let name=x.user;if(rows('accounts').some(a=>a.id!==row.id&&a.model===row.model&&String(a.name||'').toLowerCase()===name.toLowerCase()))name+=' ('+(ACC_SUF[x.platform]||x.platform)+')';return name===nm?null:name}
+let accProfBusy=false;
+async function accFetchProfiles(ids,manual,force){if(!S.sb||S.role!=='admin'||!ids.length)return;if(accProfBusy){if(manual)toast('Ya estoy buscando perfiles, espera un momento');return}accProfBusy=true;if(manual)toast('Buscando foto y bio de '+plural(ids.length,'cuenta','cuentas')+'… (≈30 s)',5000);
+  try{const {data,error}=await S.sb.functions.invoke('scrape-reels',{body:{action:'profiles',ids,force:!!force}});let msg=error?(error.message||String(error)):data&&data.error;if(error&&error.context&&error.context.json)try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}
+    if(msg){if(manual)toast('No se pudo leer el perfil: '+msg,6000);return}const R=(data&&data.results)||[];const ok=R.filter(r=>r.ok&&(r.bio||r.pfp)).length;if(manual||ok)toast(ok?'Foto/bio actualizadas en '+plural(ok,'cuenta','cuentas'):'No encontré datos públicos (cuenta privada o sin publicaciones)',4500)}
+  catch(e){if(manual)toast('No se pudo leer el perfil: '+(e.message||e))}finally{accProfBusy=false}}
 function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHook=true;try{
+  if(c==='accounts'&&row.link&&(!prev||prev.link!==row.link||!prev.platform)){const x=accFromLink(row.link);const upd={};if(x&&x.platform&&row.platform!==x.platform)upd.platform=x.platform;const nm=accAutoName(row,prev);if(nm)upd.name=nm;if(Object.keys(upd).length){put('accounts',row.id,{...row,...upd},true);Object.assign(row,upd)}if(x&&['Instagram','TikTok'].includes(x.platform)&&x.user&&(!row.bio||!row.pfp)){const id=row.id;setTimeout(()=>accFetchProfiles([id],false),300)}}
   if(c==='models'&&row.mstatus==='Onboarding'&&(!prev||prev.mstatus!=='Onboarding')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
