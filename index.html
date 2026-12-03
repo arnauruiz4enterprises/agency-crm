@@ -987,8 +987,13 @@ function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHo
 function menuAt(x,y,items){pop({getBoundingClientRect:()=>({left:x,right:x,top:y,bottom:y,width:0,height:0})},items)}
 const cellText=(col,r)=>{const v=col.calc?col.calc(r):r[col.k];return v==null?'':Array.isArray(v)?v.join(', '):String(v)};
 function copyText(t,msg){const done=()=>toast(msg||'Copiado');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>toast('El navegador no permitió copiar'));else toast('El navegador no permite copiar')}
-function setCell(cfg,r,col,text){if(!col||col.ro||col.calc)return toast('Esta celda no se puede editar');if(col.acc&&r.acc_lock)return toast('Trial reel: solo puede ir a la cuenta de su variación original');let v;
+/* trial reel (acc_lock): la cuenta de Instagram es fija (la de su variación original); el resto de plataformas se pueden añadir o quitar */
+const accIsIG=l=>{const a=accFind(l);return a?a.platform==='Instagram':/instagram/i.test(String(l))};
+const igKeys=L=>arr(L).filter(accIsIG).map(l=>{const a=accFind(l);return a?a.id:String(l)}).sort().join('|');
+const accLockBad=(r,L)=>!!(r&&r.acc_lock&&igKeys(L)!==igKeys(r.accounts));
+function setCell(cfg,r,col,text){if(!col||col.ro||col.calc)return toast('Esta celda no se puede editar');let v;
   if(text==null||text==='')v=col.t==='multi'?[]:col.t==='check'?false:null;else if(col.t==='number'||col.t==='pct'){v=+String(text).replace(/[, ]/g,'');if(isNaN(v))return toast('Eso no es un número')}else if(col.t==='multi')v=String(text).split(',').map(s=>s.trim()).filter(Boolean);else if(col.t==='check')v=/^(1|true|si|sí|yes|x|✓)$/i.test(String(text).trim());else v=String(text);
+  if(col.acc&&accLockBad(r,v))return toast('Trial reel: solo puede ir a la cuenta de su variación original');
   patch(cfg.col,r.id,{[col.k]:v})}
 function multiplyDlg(cfg,r){const n=h('input',{id:'mul_n',type:'number',min:'1',max:'50',value:'3'});
   openModal(h('div',{class:'dlg',style:'width:min(420px,100%)'},h('h2',null,'Multiplicar “'+(r[cfg.primary]||'')+'”'),h('div',{class:'f'},h('label',{for:'mul_n'},'¿Cuántas copias? (máx. 50)'),n),
@@ -1258,7 +1263,7 @@ function pickPop(anchor,col,cfg,current,multi,onChange){if(col.acc)current=[...n
   let infoEl=null;const info=()=>{if(infoEl)infoEl.textContent='Repeticiones para la modelo: '+repsOf([...cur])+' (la plataforma con más cuentas marcadas)'};
   if(col.acc){const m=model();infoEl=h('div',{class:'hint',style:'padding:2px 8px 6px'});info()}
   const draw=()=>{const s=q.value.trim().toLowerCase();const list=opts.filter(o=>!s||String(o).toLowerCase().includes(s));
-    box.replaceChildren(...(multi?[]:[h('div',{class:'opt muted',onclick:()=>{onChange([]);closePop()}},'— clear')]),...list.map(o=>multi?h('label',null,h('input',{type:'checkbox',checked:cur.has(o),onchange:e=>{e.target.checked?cur.add(o):cur.delete(o);onChange([...cur]);info()}}),view(o)):h('div',{class:'opt',onclick:()=>{onChange([o]);closePop()}},view(o))),list.length?'':h('div',{class:'opt muted'},'Sin opciones'))};
+    box.replaceChildren(...(multi?[]:[h('div',{class:'opt muted',onclick:()=>{onChange([]);closePop()}},'— clear')]),...list.map(o=>multi?h('label',null,h('input',{type:'checkbox',checked:cur.has(o),onchange:e=>{const had=cur.has(o);e.target.checked?cur.add(o):cur.delete(o);if(onChange([...cur])===false){had?cur.add(o):cur.delete(o);e.target.checked=had;return}info()}}),view(o)):h('div',{class:'opt',onclick:()=>{onChange([o]);closePop()}},view(o))),list.length?'':h('div',{class:'opt muted'},'Sin opciones'))};
   q.addEventListener('input',draw);draw();
   const add=((col.free||multi)&&!col.acc)?h('div',{class:'row'},h('input',{placeholder:'Nueva opción…','aria-label':'Nueva opción',onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value.trim();if(!v)return;if(multi){cur.add(v);if(!opts.includes(v))opts.push(v);onChange([...cur]);e.target.value='';draw()}else{onChange([v]);closePop()}}}})):null;
   pop(anchor,[col.acc?h('div',{class:'muted',style:'padding:4px 8px;font-size:12px'},'Cuentas de '+((model()||{}).name||'la modelo')):null,opts.length>6?q:null,infoEl,box,add]);if(multi)popEl.dataset.keep='1';if(col.acc||opts.length>12)popEl.classList.add('wide');if(opts.length>6)q.focus()}
@@ -1267,9 +1272,8 @@ function editCell(td,col,row,cfg){
   if(col.t==='check'||col.ro)return;
   if(col.t==='files')return filesPop(td,col,S.d[cfg.col].get(row.id)||row,cfg);
   if(col.t==='long')return longPop(td,col,row,cfg);
-  if(col.acc&&row.acc_lock){toast('Trial reel: solo puede ir a la cuenta de su variación original');return}
   if(col.t==='select'||col.t==='multi'){const multi=col.t==='multi';
-    return pickPop(td,col,cfg,arr(row[col.k]),multi,vals=>{const cur=S.d[cfg.col].get(row.id)||row;const v=multi?vals:(vals[0]??null);if(multi){put(cfg.col,row.id,{...cur,[col.k]:v},true);soft()}else patch(cfg.col,row.id,{[col.k]:v})})}
+    return pickPop(td,col,cfg,arr(row[col.k]),multi,vals=>{if(col.acc&&accLockBad(S.d[cfg.col].get(row.id)||row,vals)){toast('Trial reel: solo puede ir a la cuenta de su variación original');return false}const cur=S.d[cfg.col].get(row.id)||row;const v=multi?vals:(vals[0]??null);if(multi){put(cfg.col,row.id,{...cur,[col.k]:v},true);soft()}else patch(cfg.col,row.id,{[col.k]:v})})}
   const inp=h('input',{type:col.t==='number'||col.t==='pct'?'number':col.t==='date'?'date':'text',step:'any',value:row[col.k]==null?'':row[col.k],'aria-label':col.l});let done=false;
   const commit=ok=>{if(done)return;done=true;if(ok){let v=inp.value;if(col.t==='number'||col.t==='pct')v=v===''?null:+v;else if(v==='')v=null;if(v!==(row[col.k]??null))return patch(cfg.col,row.id,{[col.k]:v})}rerender()};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')commit(true);if(e.key==='Escape')commit(false)});inp.addEventListener('blur',()=>commit(true));td.replaceChildren(inp);inp.focus();inp.select&&inp.select()}
@@ -1494,9 +1498,10 @@ function bulkEdit(cfg,vs){const ids=[...vs.sel];const cols=cfg.allCols.filter(c=
     else ctl=h('input',{'aria-label':'Valor',type:col.t==='number'?'number':col.t==='date'?'date':'text',step:'any',oninput:e=>{val=e.target.value===''?null:(col.t==='number'?+e.target.value:e.target.value)}});
     area.replaceChildren(h('div',{class:'f'},h('label',null,'Nuevo valor'),ctl),col.t==='multi'?h('div',{class:'f'},h('label',{for:'bk_mode'},'Modo'),h('select',{id:'bk_mode',onchange:e=>{mode=e.target.value}},h('option',{value:'add'},'Añadir a lo que ya tienen'),h('option',{value:'replace'},'Reemplazar'),h('option',{value:'remove'},'Quitar estos valores'))):null);mode='add'};
   fsel.addEventListener('change',draw);draw();
-  const apply=()=>{const col=cols.find(c=>c.k===fsel.value);let cnt=0;ids.forEach(id=>{const r=S.d[cfg.col].get(id);if(!r||(col.acc&&r.acc_lock))return;let v=val;
+  const apply=()=>{const col=cols.find(c=>c.k===fsel.value);let cnt=0,skip=0;ids.forEach(id=>{const r=S.d[cfg.col].get(id);if(!r)return;let v=val;
       if(col.t==='multi'){const cur=arr(r[col.k]);const add=arr(val);v=mode==='replace'?add:mode==='remove'?cur.filter(x=>!add.includes(x)):[...new Set([...cur,...add])]}
-      {const rr=put(cfg.col,id,{...r,[col.k]:v},true);if(!(rr&&rr.blocked))cnt++}});closeModal();rerender();toast(col.l+' actualizado en '+cnt+' registros')};
+      if(col.acc&&accLockBad(r,v)){skip++;return}
+      {const rr=put(cfg.col,id,{...r,[col.k]:v},true);if(!(rr&&rr.blocked))cnt++}});closeModal();rerender();toast(col.l+' actualizado en '+cnt+' registros'+(skip?' · '+skip+' trial reels sin tocar (su cuenta de Instagram es fija)':''))};
   openModal(h('div',{class:'dlg',style:'width:min(560px,100%)'},h('h2',null,'Cambiar '+ids.length+' registros',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     h('div',{class:'f'},h('label',{for:'bk_field'},'Campo'),fsel),area,
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:apply},'Aplicar')))))}
@@ -2275,7 +2280,7 @@ document.addEventListener('mouseup',()=>{gDrag=false});
 const gTyping=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)};
 const gBusy=()=>gTyping()||popEl||longEl||$('#modal').classList.contains('on')||(typeof lbox!=='undefined'&&lbox)||(typeof filesEl!=='undefined'&&filesEl);
 function gColDef(key,k){const g=GRID[key];return g&&g.cols[k]}
-function gEditable(key,id,k){const g=GRID[key];if(!g)return false;const col=g.cols[k];if(!col||col.ro||col.calc||col.pick||col.t==='files')return false;if(g.ro&&g.ro(id,k))return false;const r=S.d[g.col]&&S.d[g.col].get(id);if(!r)return false;if(col.acc&&r.acc_lock)return false;return canEdit()}
+function gEditable(key,id,k){const g=GRID[key];if(!g)return false;const col=g.cols[k];if(!col||col.ro||col.calc||col.pick||col.t==='files')return false;if(g.ro&&g.ro(id,k))return false;const r=S.d[g.col]&&S.d[g.col].get(id);if(!r)return false;return canEdit()}
 const gRaw=(key,id,k)=>{const g=GRID[key];const col=g.cols[k];const r=S.d[g.col].get(id)||{};return col&&col.calc?col.calc(r):r[k]};
 const gText=v=>v==null?'':Array.isArray(v)?v.map(x=>typeof x==='object'?(x&&x.name)||'':x).join(', '):typeof v==='object'?'':String(v);
 const gTsvCell=t=>/[\t\n"]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
