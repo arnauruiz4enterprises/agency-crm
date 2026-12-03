@@ -379,6 +379,14 @@ body.mview .dlg .btn-acc{color:#fff;background:linear-gradient(135deg,#db5a82,#f
 .rv-warn{position:absolute;top:8px;right:8px;background:#fff4d6;color:#8a5a00;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:600;z-index:2}
 .rv-info{padding:9px 11px;display:flex;flex-direction:column;gap:4px;font-size:13px}.rv-info .id{font-weight:700}.rv-info .meta{color:var(--text2);font-size:12px}
 .rv-acts{display:flex;gap:6px;padding:0 11px 10px}.rv-acts button{flex:1;font-size:13px}
+.rv-tags{display:flex;gap:6px;padding:0 11px 9px;align-items:flex-start}
+.rv-accbtn{display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex:1;min-width:0;border:1px dashed var(--line);border-radius:8px;padding:4px 6px;background:transparent;text-align:left;font-size:12px;cursor:pointer;color:var(--text2)}
+.rv-accbtn:hover{border-color:var(--accent);border-style:solid}
+.rv-acc{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 7px 1px 2px;font-size:11.5px;color:var(--text);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-acc .plat{width:15px;height:15px;font-size:8px;border-radius:50%}.rv-acc.lock{border-color:#7c3aed}
+.rv-trial{font-size:12px;border-radius:8px;padding:4px 9px;border:1px solid var(--line);background:transparent;cursor:pointer;white-space:nowrap;color:var(--text2)}
+.rv-trial.on{background:#7c3aed;color:#fff;border-color:#7c3aed;font-weight:600}
+.rv-tr{position:absolute;top:8px;left:40px;background:#7c3aed;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:3px 7px;border-radius:6px;z-index:2;pointer-events:none}
 .rv-ins{border-top:1px solid var(--line);font-size:13px}.rv-ins summary{cursor:pointer;padding:7px 11px;color:var(--text2);font-size:12px}.rv-ins .rt{padding:0 11px 10px;max-height:260px;overflow:auto}
 .ip-acc{border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--c) 9%,var(--page));margin:0 16px 14px;overflow:hidden}
 .ip-legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:8px 16px;font-size:12px;color:var(--text2)}.ip-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -1626,6 +1634,9 @@ function rvReject(ids){if(!ids.length)return;const ta=h('textarea',{rows:4,style
   openModal(h('div',{class:'dlg',style:'width:min(480px,100%)'},h('h2',null,'No aprobar '+ids.length+' tarea'+(ids.length===1?'':'s'),h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     h('label',null,'Motivo de rechazo'),ta,h('div',{class:'acts',style:'display:flex;justify-content:flex-end;gap:8px;margin-top:12px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),
       h('button',{type:'button',class:'rv-no',onclick:()=>{const why=ta.value.trim();if(!why){ta.focus();toast('Escribe el motivo');return}closeModal();let n=0;ids.forEach(id=>{const r=S.d.content.get(id);if(!r)return;const res=put('content',id,{...r,status:'Not Approved',reject_reason:why,status_changed:today()});if(!(res&&res.blocked)){n++;rv.sel.delete(id)}});rerender();setTimeout(()=>toast(n+' marcada'+(n===1?'':'s')+' como Not Approved'),60)}},'No aprobar'))));setTimeout(()=>ta.focus(),0)}
+/* revisión: cambiar cuentas y trial reel desde la tarjeta */
+function rvAccs(r,btn){const col=contentCols.find(c=>c.k==='accounts');pickPop(btn,col,calCfg(),arr(r.accounts),true,vals=>{const cur=S.d.content.get(r.id)||r;if(accLockBad(cur,vals)){toast('Trial reel: solo puede ir a la cuenta de su variación original');return false}put('content',r.id,{...cur,accounts:vals},true);soft()})}
+function rvTrial(r){const cur=S.d.content.get(r.id)||r;const on=!cur.trial_reels;if(!on&&cur.acc_lock&&!confirm('Este vídeo salió de una variación como trial reel. ¿Quitarle la marca de trial reel?'))return;put('content',r.id,{...cur,trial_reels:on},true);rerender();toast(on?'Marcado como trial reel (solo afecta a las cuentas de Instagram)':'Ya no es trial reel')}
 function reviewView(root){rvStop();const L=rvList();const all=mine('content').filter(r=>r.status==='Edited');[...rv.sel].forEach(id=>{const r=S.d.content.get(id);if(!r||r.status!=='Edited')rv.sel.delete(id)});
   const types=[...new Set(all.map(r=>r.type||'Short Form'))];const selIds=[...rv.sel];
   const bar=h('div',{class:'rv-bar'},h('strong',null,'Revisión · '+L.length+' editado'+(L.length===1?'':'s')),
@@ -1643,12 +1654,16 @@ function reviewView(root){rvStop();const L=rvList();const all=mine('content').fi
     const media=h('div',{class:'rv-media',title:'Clic para reproducir',onclick:e=>{if(e.target.closest('.rv-chk,.rv-nav'))return;if(e.target.tagName==='VIDEO')return;rv.focus=r.id;rvPlay(r,media)}},
       a?(isVideo(a)?vthNode(a.path||a.url,a.url||signedUrl(a.path)):h('img',{src:a.url||signedUrl(a.path)||'',alt:''})):h('span',{class:'fph'},r.edited_drive?'🔗':'🎞'),
       h('span',{class:'rv-play','aria-hidden':'true'},'▶'),
+      r.trial_reels?h('span',{class:'rv-tr'},'TRIAL'):null,
       h('button',{type:'button',class:'rv-chk','aria-label':(sel?'Quitar ':'Seleccionar ')+r.content_id,title:nd.ok?'Seleccionar':'No se puede aprobar todavía',onclick:e=>{e.stopPropagation();if(!nd.ok){toast('Faltan vídeos editados: '+nd.have+' de '+nd.need);return}sel?rv.sel.delete(r.id):rv.sel.add(r.id);rv.focus=r.id;rerender()}},sel?'✓':''),
       !nd.ok?h('span',{class:'rv-warn'},nd.have?'Falta'+(nd.need-nd.have>1?'n':'')+' '+(nd.need-nd.have)+' vídeo'+(nd.need-nd.have>1?'s':''):'Sin editado'):null,
       files.length>1?h('div',{class:'rv-nav'},h('button',{type:'button','aria-label':'Vídeo anterior',onclick:e=>{e.stopPropagation();rv.idx[r.id]=(k-1+files.length)%files.length;rerender()}},'‹'),(k+1)+' / '+files.length,h('button',{type:'button','aria-label':'Vídeo siguiente',onclick:e=>{e.stopPropagation();rv.idx[r.id]=(k+1)%files.length;rerender()}},'›')):null);
     const num=(String(r.content_id||'').match(/(\d+)\s*$/)||[])[1]||r.content_id;
     const card=h('div',{class:'rv-card'+(sel?' sel':'')+(rv.focus===r.id?' foc':'')+(nd.ok?'':' warn'),'data-id':r.id,tabindex:'-1'},media,
-      h('div',{class:'rv-info'},h('span',{class:'id',title:r.content_id},num+(r.vertical?' · '+r.vertical:'')),h('span',{class:'meta'},[r.type,Object.entries(byP).map(([p,n])=>n+' '+p).join(' · ')||'sin cuentas',r.due_date?'due '+String(r.due_date).slice(8,10)+'/'+String(r.due_date).slice(5,7):null].filter(Boolean).join(' · '))),
+      h('div',{class:'rv-info'},h('span',{class:'id',title:r.content_id},num+(r.vertical?' · '+r.vertical:'')),h('span',{class:'meta'},[r.type,r.due_date?'due '+String(r.due_date).slice(8,10)+'/'+String(r.due_date).slice(5,7):null].filter(Boolean).join(' · '))),
+      h('div',{class:'rv-tags'},
+        h('button',{type:'button',class:'rv-accbtn',title:'Cambiar cuentas',onclick:e=>{e.stopPropagation();rvAccs(r,e.currentTarget)}},accs.length?accs.map(x=>h('span',{class:'rv-acc'+(r.acc_lock&&x.platform==='Instagram'?' lock':''),title:accLabel(x)+(r.acc_lock&&x.platform==='Instagram'?' · fija (trial reel)':'')},platIcon(x.platform),(r.acc_lock&&x.platform==='Instagram'?'🔒 ':'')+x.name)):h('span',null,'＋ Asignar cuentas'),accs.length?h('span',{style:'margin-left:auto;padding:0 2px'},'✎'):null),
+        h('button',{type:'button',class:'rv-trial'+(r.trial_reels?' on':''),'aria-pressed':r.trial_reels?'true':'false',title:'Marcar o quitar trial reel',onclick:e=>{e.stopPropagation();rvTrial(r)}},r.trial_reels?'🧪 Trial':'Trial')),
       h('div',{class:'rv-acts'},h('button',{type:'button',class:'rv-no',onclick:()=>rvReject([r.id])},'✕'),h('button',{type:'button',class:'rv-ok',onclick:()=>rvApprove([r.id])},'✓ Aprobar')),
       r.instructions?h('details',{class:'rv-ins'},h('summary',null,'Instrucciones'),richNode(r.instructions)):null);
     grid.append(card)});
