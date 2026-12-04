@@ -746,7 +746,7 @@ function ruleErr(c,row,prev){
   if(c==='actions'&&POST_TYPES.includes(row.action_type)&&isDone(row)&&!String(row.post_link||'').trim()&&(!prev||!isDone(prev)||String(prev.post_link||'').trim()))return 'No se puede marcar como hecha sin el link del post publicado (Post Link).';
   return null}
 function put(c,id,data,quiet,force){if(!force&&!inHook&&S.role!=='model'&&S.loaded){const prv=S.d[c]&&S.d[c].get(id);const e=prv&&ruleErr(c,{...data,id},prv);if(e){toast(e,6000);rerender();const p=Promise.resolve(false);p.blocked=true;return p}}
-  VA_CACHE=new Map();PSET=null;const row={...data,id};const prev0=S.d[c].get(id);if(c==='content'&&S.role!=='model'&&S.loaded){const q=calcReq(row);row.reps_needed=q.reps;row.files_needed=q.files;if(!quiet&&row.status==='Not Approved'&&(!prev0||prev0.status!=='Not Approved')&&!String(row.reject_reason||'').trim())setTimeout(()=>toast('Not Approved vuelve al editor. Escribe el “Motivo de rechazo” para que sepa qué rehacer en la edición.'),300)}const prev=S.d[c].get(id);S.d[c].set(id,row);try{afterPut(c,row,prev)}catch(e){}if(!quiet)rerender();
+  VA_CACHE=new Map();PSET=null;const row={...data,id};const prev0=S.d[c].get(id);if(c==='content'&&S.role!=='model'&&S.loaded){const q=calcReq(row);row.reps_needed=q.reps;row.files_needed=q.files;if(!quiet&&row.status==='Not Approved'&&(!prev0||prev0.status!=='Not Approved')&&!String(row.reject_reason||'').trim())setTimeout(()=>toast('Not Approved vuelve al editor. Escribe el “Motivo de rechazo” para que sepa qué rehacer en la edición.'),300)}const prev=S.d[c].get(id);if(c==='linkpages'&&S.mode==='sb'){return sbPut(c,row).then(saved=>{if(saved){S.d[c].set(id,row);if(!quiet)rerender()}return saved})}S.d[c].set(id,row);try{afterPut(c,row,prev)}catch(e){}if(!quiet)rerender();
   if(S.mode==='sb')return sbPut(c,row);
   if(S.mode==='db'){const p=c+'/'+id;S.q[p]=(S.q[p]||Promise.resolve()).then(()=>S.db.collection(c).doc(id).set(clean(row))).catch(e=>{toast('Could not save: '+((e&&e.code)||'error')+'. Check your access to this page.')});return S.q[p]}
   saveLocal(c);return Promise.resolve()}
@@ -754,7 +754,7 @@ function patch(c,id,p){const cur=S.d[c].get(id)||{};return put(c,id,{...cur,...p
 function del(c,id){const old=S.d[c].get(id);if(old&&S.mode==='sb')['attachments','raw_files'].forEach(k=>{if(old[k])removeFiles(old[k])});S.d[c].delete(id);rerender();if(S.mode==='sb'){S.sb.from('docs').delete().eq('col',c).eq('id',String(id)).then(({error})=>{if(error)toast('No se pudo borrar: '+error.message)})}else if(S.mode==='db'){S.db.collection(c).doc(id).delete().catch(()=>toast('Could not delete.'))}else saveLocal(c)}
 const sbRec=(c,row)=>({col:c,id:String(row.id),model:c==='models'?String(row.id):(row.model||null),data:clean(row),updated_at:new Date().toISOString()});
 function sbPut(c,row){const p=c+'/'+row.id;const rec=sbRec(c,row);
-  S.q[p]=(S.q[p]||Promise.resolve()).then(async()=>{const {error}=S.role==='model'?await S.sb.from('docs').insert(rec):await S.sb.from('docs').upsert(rec);if(error)toast('No se pudo guardar: '+error.message)}).catch(()=>toast('No se pudo guardar. Revisa tu conexión.'));return S.q[p]}
+  S.q[p]=(S.q[p]||Promise.resolve()).then(async()=>{const {error}=S.role==='model'?await S.sb.from('docs').insert(rec):await S.sb.from('docs').upsert(rec);if(error)toast('No se pudo guardar: '+error.message);return !error}).catch(()=>{toast('No se pudo guardar. Revisa tu conexión.');return false});return S.q[p]}
 async function sbLoad(){const all=[];
   for(let from=0;from<200000;from+=1000){let q=S.sb.from('docs').select('col,id,data');if(S.role==='model')q=q.or('col.neq.content,data->>status.not.in.(Posted,Semi-Posted,Archived,"Not Done",Template)');const {data,error}=await q.order('col').order('id').range(from,from+999);if(error){S.loaded=true;S.loadErr=error.message;rerender();return}all.push(...data);if(data.length<1000)break}
   COLS.forEach(c=>S.d[c]=new Map());all.forEach(r=>{if(S.d[r.col])S.d[r.col].set(r.id,{...r.data,id:r.id})});S.loaded=true;rerender()}
@@ -2456,7 +2456,8 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
             h('button',{type:'button','aria-label':'Subir',disabled:i===0,onclick:()=>{p.buttons.splice(i-1,0,p.buttons.splice(i,1)[0]);draw()}},'↑'),h('button',{type:'button','aria-label':'Bajar',disabled:i===p.buttons.length-1,onclick:()=>{p.buttons.splice(i+1,0,p.buttons.splice(i,1)[0]);draw()}},'↓'),h('button',{type:'button','aria-label':'Quitar botón',onclick:()=>{p.buttons.splice(i,1);draw()}},'✕'))),
           p.buttons.length<19?h('button',{type:'button',onclick:()=>{p.buttons.push({id:'btn-'+uid(),label:'',url:''});draw()}},'＋ Add button'):null))]:null,
       F('Página principal',chk('main_page','Mostrar esta página en la raíz del dominio ('+lpHost(p)+')'),null,'lp_main_page')].flat(9).filter(Boolean))};
-  const save=pub=>{err.textContent='';p.slug=String(p.slug||'').trim().toLowerCase();p.split=Math.max(0,Math.min(100,+p.split||0));p.buttons=p.buttons.filter(b=>b.label||b.url).map(b=>({id:b.id||'btn-'+uid(),label:String(b.label||'').trim(),url:String(b.url||'').trim()}));p.verify=false;p.dest_b='';p.online=false;
+  let saving=false;
+  const save=async pub=>{if(saving)return;err.textContent='';p.slug=String(p.slug||'').trim().toLowerCase();p.split=Math.max(0,Math.min(100,+p.split||0));p.buttons=p.buttons.filter(b=>b.label||b.url).map(b=>({id:b.id||'btn-'+uid(),label:String(b.label||'').trim(),url:String(b.url||'').trim()}));p.verify=false;p.dest_b='';p.online=false;
     if(!/^[a-z0-9][a-z0-9_-]{1,48}$/.test(p.slug))return err.textContent='La dirección necesita entre 2 y 49 caracteres: minúsculas, números, guion o guion bajo.';
     if(LP_RES.includes(p.slug))return err.textContent='Esa dirección está reservada. Elige otra.';
     if(rows('linkpages').some(x=>lpClash(x,p)))return err.textContent='Ya hay otra página con esa dirección en este dominio.';
@@ -2465,7 +2466,11 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
     const bad=p.buttons.find(b=>!b.label||!httpUrl(b.url));if(bad)return err.textContent='Cada botón necesita un texto y un link que empiece por https://.';
     if(pub)p.pub=pub;if(p.pub==='Published'&&!httpUrl(p.dest))return err.textContent='Para publicar hace falta el destino de OnlyFans.';
     if(p.main_page)rows('linkpages').forEach(x=>{if(x.id!==p.id&&x.main_page&&normDom(x.domain)===normDom(p.domain))put('linkpages',x.id,{...x,main_page:false},true)});
-    put('linkpages',p.id,p);closeModal();toast(p.pub==='Published'?'Publicada: '+lpUrl(p).replace(/^https?:\/\//,''):'Guardada como borrador')};
+    saving=true;
+    const saved=await put('linkpages',p.id,p);
+    saving=false;
+    if(saved===false){err.textContent='No se pudo guardar. Puedes volver a intentarlo.';return}
+    closeModal();toast(p.pub==='Published'?'Publicada: '+lpUrl(p).replace(/^https?:\/\//,''):'Guardada como borrador')};
   if(!window.LB_FUNNEL_STAGING)loadLinkStats(true);
   draw();
   if(window.LB_FUNNEL_STAGING)loadLinkStats(true,()=>{if(body.isConnected)draw()});
@@ -2483,7 +2488,7 @@ function domainDlg(m){const old=modelDomain(m.id);const i=h('input',{id:'lp_dom'
     h('p',{class:'muted',style:'margin-top:0'},'Dominio previsto para esta modelo. En esta prueba se guarda únicamente como configuración local y los enlaces siguen utilizando el host de pruebas. No se modifica DNS ni Vercel.'),
     h('div',{class:'f'},h('label',{for:'lp_dom'},'Dominio'),i),h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'submit',class:'btn-acc'},'Guardar'))))}
 function linkPagesView(root){loadLinkStats();root.append(h('div',{class:'hint',style:'padding:12px 16px;font-weight:600'},window.LB_FUNNEL_STAGING?'Eleve · STAGING · datos ficticios y métricas compartidas.':'Eleve · DEMO AISLADA · datos ficticios y estadísticas solo de este navegador.'));const pages=mine('linkpages');const accs=mine('accounts').filter(a=>a.name&&a.platform);const cm=model();const free=accs.filter(a=>!pages.some(p=>p.account_id===a.id));
-  const create=a=>{const p=newLinkPage(a);put('linkpages',p.id,p);linkEditor(p.id)};
+  const create=async a=>{const p=newLinkPage(a);if(await put('linkpages',p.id,p)!==false)linkEditor(p.id)};
   root.append(h('div',{class:'wrap',style:'max-width:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center'},
     h('button',{type:'button',class:'btn-acc',onclick:e=>pop(e.currentTarget,[h('div',{class:'opt',onclick:()=>{closePop();create(null)}},'Página sin cuenta'),...free.map(a=>h('div',{class:'opt',onclick:()=>{closePop();create(a)}},platIcon(a.platform),' ',a.name))])},'＋ New page'),
     cm?h('button',{type:'button',title:'Dominio previsto (sin DNS) de '+cm.name,onclick:()=>domainDlg(cm)},'Dominio previsto de '+cm.name+': '+(modelDomain(cm.id)||'Sin asignar')):null,
