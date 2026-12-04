@@ -1,0 +1,139 @@
+// Eleve · landing pública (Social o Direct 18+), renderizada en el servidor.
+// El HTML nunca contiene los destinos: cada botón apunta a /go/<token firmado>.
+import { loadCfg, isCrmHost, rpc, signToken, classify, visitorHash, esc, htmlHeaders, CSS, notFound } from './_lb.mjs';
+
+export const config = { runtime: 'edge' };
+
+const T = {
+  es: {
+    adultT: 'Contenido para adultos (18+)', adultP: 'Al continuar confirmas que tienes 18 años o más.',
+    yes: 'Sí, tengo 18 años o más', exit: 'Salir', back: 'Volver', online: 'Online ahora',
+    helpT: 'Ábrelo en tu navegador', helpP: 'Toca ··· arriba a la derecha y elige «Abrir en el navegador».',
+    retry: 'Abrir en el navegador', here: 'Continuar aquí',
+  },
+  en: {
+    adultT: 'Adults only (18+)', adultP: 'By continuing you confirm you are 18 or older.',
+    yes: "Yes, I'm 18+", exit: 'Leave', back: 'Go back', online: 'Online now',
+    helpT: 'Open in your browser', helpP: 'Tap ··· at the top right and choose “Open in browser”.',
+    retry: 'Open in browser', here: 'Continue here',
+  },
+};
+
+const CLIENT = `(function(){'use strict';
+var C=JSON.parse(document.getElementById('lbc').textContent),tok=null,wait=[],busy=false,pend=null;
+function $(s){return document.querySelector(s)}
+function acked(){try{return sessionStorage.getItem('lb18')==='1'}catch(e){return false}}
+function ack(){try{sessionStorage.setItem('lb18','1')}catch(e){}}
+window.lbTs=function(){try{turnstile.render('#ts',{sitekey:C.site,appearance:'interaction-only',
+ callback:function(t){tok=t;wait.splice(0).forEach(function(f){f(t)})},
+ 'expired-callback':function(){tok=null},'error-callback':function(){return true},
+ 'before-interactive-callback':function(){$('#tsw').hidden=false}})}catch(e){}};
+function ts(ms){if(!C.site)return Promise.resolve(null);if(tok)return Promise.resolve(tok);
+ return new Promise(function(r){wait.push(r);setTimeout(function(){r(null)},ms)})}
+function go(a){if(busy)return;busy=true;a.classList.add('busy');var g=a.getAttribute('data-g')==='1';
+ ts(g?($('#tsw').hidden?4500:90000):0).then(function(t){var h=a.getAttribute('href');
+  if(t&&g){h+='?c='+encodeURIComponent(t);tok=null;try{turnstile.reset('#ts')}catch(e){}}
+  location.href=h;setTimeout(function(){busy=false;a.classList.remove('busy')},4000)})}
+function sheet(id,show){var s=$(id);if(s)s.hidden=!show}
+function escapeApp(a){var url=location.origin+location.pathname+'?go='+encodeURIComponent(a.getAttribute('data-id'))+'&e=1',
+ s=url.replace(/^https?:\\/\\//,''),x;
+ if(C.os==='android')x='intent://'+s+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+ else if(C.app==='instagram')x='instagram://extbrowser/?url='+encodeURIComponent(url);
+ else if(C.app==='threads')x='barcelona://extbrowser/?url='+encodeURIComponent(url);
+ else x='x-safari-'+url;
+ var gone=false,h=function(){if(document.visibilityState==='hidden')gone=true};
+ document.addEventListener('visibilitychange',h);window.addEventListener('pagehide',h);
+ pend=a;setTimeout(function(){if(!gone&&document.visibilityState!=='hidden')sheet('#help',true)},C.os==='ios'?2500:1600);
+ location.href=x}
+function next(a){if(C.escape&&C.app&&a.getAttribute('data-g')==='1')escapeApp(a);else go(a)}
+document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
+ var a=t.closest('a[data-go]');
+ if(a){e.preventDefault();if(a.getAttribute('data-adult')==='1'&&!acked()){pend=a;sheet('#age',true)}else{if(a.getAttribute('data-adult')==='0'&&a.getAttribute('data-g')==='1')ack();next(a)}return}
+ if(t.closest('[data-yes]')){ack();sheet('#age',false);if(pend)next(pend);return}
+ if(t.closest('[data-no]')){sheet('#age',false);pend=null;return}
+ if(t.closest('[data-retry]')){sheet('#help',false);if(pend)escapeApp(pend);return}
+ if(t.closest('[data-here]')){sheet('#help',false);if(pend)go(pend);return}
+ if(t.closest('[data-exit]')){if(history.length>1)history.back();else location.replace('about:blank')}});
+if(C.go){var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a)}}
+})();`;
+
+function render(page, toks, c, cfg, goId, lang) {
+  const t = T[lang] || T.en;
+  const direct = page.format === 'Direct (18+)';
+  const warm = page.theme === 'Warm minimal';
+  const photo = page.photo ? `url(${JSON.stringify(page.photo)})` : '';
+  const btn = (b) => {
+    const a = `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
+    if (b.img) return `<a class="btn img" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
+    return `<a class="btn${b.main ? ' main' : ''}" ${a}>${esc(b.label)}</a>`;
+  };
+  let body;
+  if (direct) {
+    const main = page.buttons.find(b => b.id === 'main');
+    body = `<main><div class="gate"><div class="b18">18+</div><h2>${esc(t.adultT)}</h2><p>${esc(t.adultP)}</p>
+${main ? `<a class="btn" href="/go/${esc(toks.main)}" data-go data-id="main" data-g="1" data-adult="0">${esc(t.yes)}</a>` : ''}
+<button class="btn sec" type="button" data-exit>${esc(t.exit)}</button><div id="tsw" hidden><div id="ts"></div></div></div></main>`;
+  } else {
+    body = `<div id="bg"${warm && photo ? ' class="blur"' : ''}${photo ? ` style="background-image:${esc(photo)}"` : ''}></div><div id="shade"></div>
+<main><div class="card">${warm && photo ? `<div class="ph" style="background-image:${esc(photo)}"></div>` : ''}
+<h1>${esc(page.name)}</h1>${page.online ? `<div><span class="on"><i></i>${esc(t.online)}</span></div>` : ''}${page.bio ? `<p class="bio">${esc(page.bio)}</p>` : ''}
+${page.buttons.map(btn).join('\n')}
+<div id="tsw" hidden><div id="ts"></div></div></div></main>
+<div class="sheet" id="age" hidden role="dialog" aria-modal="true" aria-labelledby="ageT"><div class="gate"><div class="b18">18+</div><h2 id="ageT">${esc(t.adultT)}</h2><p>${esc(t.adultP)}</p>
+<button class="btn" type="button" data-yes>${esc(t.yes)}</button><button class="btn sec" type="button" data-no>${esc(t.back)}</button></div></div>`;
+  }
+  const help = `<div class="sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="gate"><h2 id="helpT">${esc(t.helpT)}</h2><p>${esc(t.helpP)}</p>
+<button class="btn" type="button" data-retry>${esc(t.retry)}</button><button class="btn sec" type="button" data-here>${esc(t.here)}</button></div></div>`;
+  const conf = JSON.stringify({ site: cfg.tsSite || '', escape: !!page.escape, app: c.app, os: c.os, go: goId || null }).replace(/</g, '\\u003c');
+  const title = direct ? (lang === 'es' ? 'Solo adultos' : 'Adults only') : (page.name || '');
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
+<title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${page.og_image && !direct ? `<meta property="og:image" content="${esc(page.og_image)}">` : ''}
+<style>${CSS}</style></head><body${warm && !direct ? ' class="warm"' : ''}>
+${body}${help}
+<script type="application/json" id="lbc">${conf}</script>
+<script>${CLIENT}</script>
+${cfg.tsSite ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=lbTs" async defer></script>' : ''}
+</body></html>`;
+}
+
+export default async function handler(req) {
+  const cfg = loadCfg();
+  if (!cfg.sbUrl || !cfg.sbKey || !cfg.serverKey || !cfg.signing) {
+    console.error('link engine: missing configuration');
+    return notFound(503);
+  }
+  const url = new URL(req.url);
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || url.host).toLowerCase().replace(/:\d+$/, '');
+  const slug = (url.searchParams.get('slug') || '').toLowerCase();
+  if (slug && !/^[a-z0-9_-]{1,80}$/.test(slug)) return notFound();
+  const anyHost = isCrmHost(host, cfg);
+  if (anyHost && !slug) return notFound();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+
+  let page;
+  try { page = await rpc(cfg, 'lb_page', { p_key: cfg.serverKey, p_host: host, p_slug: slug, p_any_host: anyHost }); }
+  catch (e) { console.error('lb_page', e.message); return notFound(503); }
+  if (!page || !Array.isArray(page.buttons)) return notFound();
+
+  const c = classify(req);
+  const visit = crypto.randomUUID();
+  const entry = url.searchParams.get('e') === '1' ? 'escape' : 'direct';
+  try {
+    await rpc(cfg, 'lb_visit', {
+      p_key: cfg.serverKey, p_page: page.id, p_visit: visit,
+      p_meta: { host, slug: page.slug, visitor: await visitorHash(cfg, c), app: c.app, device: c.device, country: c.country, bot: c.bot, entry },
+    });
+  } catch (e) { console.error('lb_visit', e.message); }
+
+  const lang = page.lang === 'es' || page.lang === 'en' ? page.lang : 'en';
+  const toks = {};
+  for (const b of page.buttons) {
+    toks[b.id] = await signToken(cfg, { v: visit, p: page.id, b: b.id, s: page.slug, l: lang, g: b.main || b.adult ? 1 : 0 });
+  }
+  let goId = url.searchParams.get('go');
+  if (!goId || !/^[a-zA-Z0-9_-]{1,80}$/.test(goId) || !toks[goId] || c.app || c.bot) goId = null;
+  const html = render(page, toks, c, cfg, goId, lang);
+  return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers: htmlHeaders() });
+}

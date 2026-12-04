@@ -34,18 +34,12 @@
       "destination": "/"
     },
     {
-      "source": "/",
-      "missing": [
-        {
-          "type": "host",
-          "value": ".*\\.vercel\\.app"
-        }
-      ],
-      "destination": "/l"
+      "source": "/go/:t([A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+)",
+      "destination": "/api/go?t=:t"
     },
     {
-      "source": "/:slug([^/.]+)",
-      "destination": "/l"
+      "source": "/:slug([a-z0-9_-]{1,80})",
+      "destination": "/api/page?slug=:slug"
     }
   ],
   "buildCommand": "node scripts/preview.mjs",
