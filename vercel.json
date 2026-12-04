@@ -47,5 +47,6 @@
       "source": "/:slug([^/.]+)",
       "destination": "/l"
     }
-  ]
+  ],
+  "buildCommand": "node scripts/preview.mjs"
 }

@@ -1,3 +1,4 @@
+begin;
 -- Agency CRM · esquema de Supabase
 -- Ejecútalo una sola vez en Supabase → SQL Editor → New query → Run.
 -- Se puede volver a ejecutar sin romper nada.
@@ -87,11 +88,11 @@ begin
     raise exception 'No puedes marcar esta pieza';
   end if;
 end $$;
-revoke all on function public.mark_done(text) from public;
+revoke all on function public.mark_done(text) from public, anon, authenticated;
 grant execute on function public.mark_done(text) to authenticated;
 
 -- 6. Al crear una cuenta se crea su perfil.
---    La PRIMERA cuenta que se registre será admin; las siguientes, modelo sin asignar.
+-- Todo usuario nuevo recibe el rol model. El operador asigna admin por UUID.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -99,7 +100,7 @@ begin
   values (
     new.id,
     new.email,
-    case when exists (select 1 from public.profiles where role = 'admin') then 'model' else 'admin' end
+    'model'
   );
   return new;
 end $$;
@@ -109,9 +110,19 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+revoke all on public.profiles, public.docs from public, anon, authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+revoke all on function public.is_admin(), public.my_model(), public.handle_new_user() from public, anon, authenticated;
+grant execute on function public.is_admin(), public.my_model() to authenticated;
+insert into public.profiles(user_id, email)
+select id, email from auth.users on conflict (user_id) do nothing;
+
 -- 7. Cambios en directo entre pantallas
 do $$
 begin
   alter publication supabase_realtime add table public.docs;
 exception when duplicate_object then null;
 end $$;
+
+commit;

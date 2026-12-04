@@ -41,6 +41,7 @@ body.warm .btn{background:#2a211a;color:#f6efe6;border-color:#2a211a}body.warm .
 <body>
 <div id="bg"></div><div id="shade"></div>
 <main id="m"><div class="gate"><p id="load">Cargando…</p><noscript><p>Necesitas JavaScript para continuar.</p></noscript></div></main>
+<script src="/config.js"></script>
 <script>
 (function(){
 'use strict';
@@ -50,6 +51,41 @@ const write=(k,v)=>{try{localStorage.setItem(prefix+k,JSON.stringify(v));return 
 const q=new URLSearchParams(location.search);
 let slug=(q.get('s')||location.pathname.split('/').filter(Boolean).pop()||'').toLowerCase();
 if(slug==='l'||slug==='l.html')slug='';
+const elText = (message) => root.replaceChildren(el('p', message, 'gate'));
+async function stagingPage(){
+  async function rpc(name, data){
+    const response=await fetch(window.SB_URL+'/rest/v1/rpc/'+name,{
+      method:'POST',headers:{apikey:window.SB_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify(data),keepalive:true
+    });
+    if(!response.ok)throw new Error('Staging no disponible');
+    return response.json();
+  }
+  const page=await rpc('staging_link_page',{p_slug:slug});
+  if(!page){elText('Página de pruebas no disponible.');return}
+  const visit=crypto.randomUUID();
+  const track=(button)=>rpc('staging_link_hit',{p_slug:slug,p_visit:visit,p_button:button}).catch(()=>{});
+  document.title=(page.name||'Creadora ficticia')+' · STAGING';
+  if(page.theme==='Warm minimal')document.body.className='warm';
+  const card=el('div','','card');
+  card.append(el('p','STAGING · datos ficticios','tip'),el('h1',page.name||'Creadora ficticia'));
+  if(page.bio)card.append(el('p',page.bio,'bio'));
+  if(page.format==='Direct (18+)')card.append(el('p','Continúa solo si tienes 18 años o más.','bio'));
+  for(const button of page.buttons){
+    const dest=url(button.url);
+    if(!dest||dest.origin!=='https://example.com'||dest.username||dest.password)continue;
+    const link=el('a',page.format==='Direct (18+)'?'Tengo 18 años o más · '+button.label:button.label,'btn');
+    link.href=dest.href;
+    link.rel='noreferrer';
+    link.append(el('small',' · '+dest.hostname));
+    link.addEventListener('click',()=>track(button.id));
+    link.addEventListener('auxclick',event=>{if(event.button===1)track(button.id)});
+    card.append(link);
+  }
+  root.replaceChildren(card);
+  track(null);
+}
+if(window.LB_FUNNEL_STAGING){stagingPage().catch(()=>elText('No se pudo cargar la página de pruebas.'));return}
 const p=read('crm:linkpages',[]).find(x=>x.pub==='Published'&&x.slug===slug);
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function url(v){try{const u=new URL(v);return u.protocol==='https:'?u:null}catch(e){return null}}
