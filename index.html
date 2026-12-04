@@ -2989,12 +2989,12 @@ function authScreen(mode,msg,isErr){const a=$('#auth');a.classList.add('on');con
       if(mode==='reset'){const {error}=await S.sb.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin});if(error)throw error;say('Te hemos enviado un email para cambiar la contraseña.')}
       else if(mode==='signup'){const {data,error}=await S.sb.auth.signUp({email:email.value.trim(),password:pw.value});if(error)throw error;if(!data||!data.session)say('Cuenta creada. Revisa tu email para confirmarla y después inicia sesión.')}
       else{const {error}=await S.sb.auth.signInWithPassword({email:email.value.trim(),password:pw.value});if(error)throw error}
-    }catch(x){const m=(x&&x.message)||'';say(m==='Invalid login credentials'?'Email o contraseña incorrectos.':m==='Email not confirmed'?'Confirma tu email antes de entrar (revisa tu bandeja).':(m||'Algo falló. Inténtalo de nuevo.'),true)}finally{btn.disabled=false}};
+    }catch(x){const m=(x&&x.message)||'';say(m==='Invalid login credentials'?'Email o contraseña incorrectos.':m==='Email not confirmed'?'Confirma tu email antes de entrar (revisa tu bandeja).':x?.code==='over_email_send_rate_limit'||m==='email rate limit exceeded'?'Supabase alcanzó el límite de envíos. Si ya recibiste un correo, usa el más reciente. Si el enlace caducó, espera antes de solicitar otro.':(m||'Algo falló. Inténtalo de nuevo.'),true)}finally{btn.disabled=false}};
   a.replaceChildren(h('div',{class:'auth-card'},
     h('div',{class:'auth-head'},h('span',{class:'auth-logo'},name.slice(0,1).toUpperCase()),h('div',null,h('b',{style:'font-size:16px;display:block'},mode==='signup'?'Crear cuenta':mode==='reset'?'Recuperar contraseña':'Iniciar sesión'),h('span',{class:'muted',style:'font-size:12px'},name))),
     h('form',{class:'auth-box',onsubmit:submit},h('label',{for:'au_email'},'Email'),email,mode==='reset'?null:[h('label',{for:'au_pw'},'Contraseña'),pw],btn,note),
     h('div',{class:'auth-links'},mode==='login'?[h('a',{href:'#instalar'},'📲 Instalar en el móvil'),h('button',{type:'button',onclick:()=>authScreen('reset')},'¿Olvidaste la contraseña?')]:h('button',{type:'button',onclick:()=>authScreen('login')},'← Volver a iniciar sesión'))));
-  if(!email.value)email.focus();else pw.focus()}
+  if(mode==='reset'||!email.value)email.focus();else pw.focus()}
 function gateScreen(title,text){const a=$('#auth');a.classList.add('on');a.replaceChildren(h('div',{class:'auth-card'},h('div',{class:'auth-box'},h('b',{style:'font-size:15px'},title),h('p',{class:'muted',style:'margin:4px 0 10px'},text),h('button',{type:'button',onclick:()=>S.sb.auth.signOut()},'Cerrar sesión'))))}
 let starting=false;
 async function startSession(session){if(starting||S.user)return;starting=true;
@@ -3009,14 +3009,34 @@ async function startSession(session){if(starting||S.user)return;starting=true;
 async function boot(){
   if(!window.SB_URL){parseHash();render();initStore();return}
   if(!window.supabase||!window.supabase.createClient){document.body.replaceChildren(h('div',{class:'empty',style:'margin:auto'},'No se pudo cargar la conexión con la base de datos. Revisa tu conexión y recarga la página.'));return}
+  const authHash=new URLSearchParams(location.hash.slice(1));
+  const authQuery=new URLSearchParams(location.search);
+  const linkType=authHash.get('type');
+  const passwordLink=(linkType==='recovery'||linkType==='invite') && authHash.has('access_token');
+  const linkError=authHash.get('error_code')||authQuery.get('error_code')||authHash.get('error')||authQuery.get('error');
+  let settingPassword=false;
   S.sb=window.supabase.createClient(window.SB_URL,window.SB_KEY);
-  S.sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}else if(ev==='SIGNED_IN'&&session&&!S.user)startSession(session);else if(ev==='PASSWORD_RECOVERY')recoverScreen()});
-  const {data}=await S.sb.auth.getSession();if(data&&data.session)startSession(data.session);else authScreen('login')}
+  const openPasswordForm=()=>{if(!settingPassword){settingPassword=true;recoverScreen()}};
+  S.sb.auth.onAuthStateChange((ev,session)=>{
+    if(ev==='SIGNED_OUT'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}
+    else if(session&&(ev==='PASSWORD_RECOVERY'||passwordLink))openPasswordForm();
+    else if(ev==='SIGNED_IN'&&session&&!S.user&&!settingPassword)setTimeout(()=>{if(!settingPassword)startSession(session)},0);
+  });
+  const {data,error}=await S.sb.auth.getSession();
+  if(settingPassword)return;
+  if(passwordLink&&data?.session&&!error&&data.session.access_token===authHash.get('access_token')){openPasswordForm();return}
+  if(linkError||passwordLink){
+    history.replaceState(null,'',location.pathname);
+    authScreen('reset','El enlace ya no es válido. Si tienes un correo de recuperación más reciente, ábrelo. Si necesitas otro, espera a que se libere el límite de envíos.',true);
+    return;
+  }
+  if(data?.session)startSession(data.session);else authScreen('login')}
+
 function recoverScreen(){const a=$('#auth');a.classList.add('on');const pw=h('input',{id:'au_new',type:'password',autocomplete:'new-password',minlength:'8',required:true});const note=h('div',{class:'auth-msg',role:'status'});
   a.replaceChildren(h('div',{class:'auth-card'},h('form',{class:'auth-box',onsubmit:async e=>{e.preventDefault();const {error}=await S.sb.auth.updateUser({password:pw.value});if(error){note.textContent=error.message;note.className='auth-msg err'}else{note.textContent='Contraseña cambiada. Ya puedes usar la app.';note.className='auth-msg';setTimeout(()=>location.reload(),1200)}}},h('b',null,'Nueva contraseña'),h('label',{for:'au_new'},'Contraseña (mínimo 8 caracteres)'),pw,h('button',{type:'submit',class:'btn-acc',style:'margin-top:8px'},'Guardar'),note)))}
 $('#outBtn').addEventListener('click',()=>S.sb&&S.sb.auth.signOut());
 window.addEventListener('storage',e=>{if(e.key==='lb-funnel-demo:linkStats'){loadLinkStats(true);rerender()}});window.addEventListener('pageshow',()=>{if(S.loaded){loadLinkStats(true);rerender()}});
-if(!location.hash)location.hash='funneling-linkpages';
+if(!location.hash&&!location.search.includes('error=')&&!location.search.includes('error_code='))location.hash='funneling-linkpages';
 boot();
 </script>
 </body>
