@@ -48,5 +48,6 @@
       "destination": "/l"
     }
   ],
-  "buildCommand": "node scripts/preview.mjs"
+  "buildCommand": "node scripts/preview.mjs",
+  "outputDirectory": "."
 }
