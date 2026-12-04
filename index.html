@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="model-app-version" content="2026-12-04">
 <title>Eleve Creators</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -2178,7 +2179,7 @@ const fmtK=v=>v>=1e6?(+(v/1e6).toFixed(1))+'M':v>=1e3?(+(v/1e3).toFixed(v>=1e4?0
 function accStrip(days,cell,cls){return h('div',{class:'fcstrip'+(cls?' '+cls:''),style:'grid-template-columns:repeat('+days.length+',1fr)'},days.map(d=>cell(d)))}
 function accDrawer(id){st.acc=id;AD.open={};loadLinkStats();renderAccDrawer(true)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&st.acc&&!popEl&&!longEl&&!$('#modal').classList.contains('on')&&!(typeof lbox!=='undefined'&&lbox)){e.preventDefault();closeAccDrawer()}});
-let APPV=null,appvT=0;async function checkVer(fromVis){if(Date.now()-appvT<60000)return;appvT=Date.now();try{const t=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null);if(!t)return;const k=t.length+':'+t.slice(-300);if(APPV==null){APPV=k;return}if(k!==APPV&&S.role==='model'&&fromVis===true&&!Object.values(ma.up||{}).some(L=>arr(L).some(u=>u&&u.st==='up'))){location.reload();return}/* app de la modelo: al volver a la pestaña con una versión nueva y sin subidas en curso, se recarga sola */if(k!==APPV&&!$('#appupd')){document.body.append(h('div',{id:'appupd',role:'status'},h('span',null,'Hay una versión nueva de la app.'),h('button',{type:'button',onclick:()=>location.reload()},'Actualizar')))}}catch(e){}}
+let APPV=null,appvT=0;const mav=d=>{const m=d&&d.querySelector('meta[name="model-app-version"]');return m?m.content:''};const APPVM=mav(document);/* App de la modelo: solo avisa/recarga si cambia <meta name="model-app-version"> (subir ese número SOLO cuando cambie algo de la app de las modelos). CRM: cualquier cambio del index. */async function checkVer(fromVis){if(Date.now()-appvT<60000)return;appvT=Date.now();try{const t=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null);if(!t)return;if(S.role==='model'){const k=mav(new DOMParser().parseFromString(t,'text/html'));if(!k||!APPVM||k===APPVM)return;if(fromVis===true&&!Object.values(ma.up||{}).some(L=>arr(L).some(u=>u&&u.st==='up'))){location.reload();return}}else{const k=t.length+':'+t.slice(-300);if(APPV==null){APPV=k;return}if(k===APPV)return}if(!$('#appupd')){document.body.append(h('div',{id:'appupd',role:'status'},h('span',null,'Hay una versión nueva de la app.'),h('button',{type:'button',onclick:()=>location.reload()},'Actualizar')))}}catch(e){}}
 checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer(true)});setInterval(checkVer,10*60000);
 function closeAccDrawer(){st.acc=null;const d=$('#accdr');if(d)d.remove();document.body.classList.remove('fcopen')}
 function renderAccDrawer(fresh){let wrap=$('#accdr');const a=st.acc&&S.d.accounts.get(st.acc);if(!a||S.role==='model'){if(wrap)closeAccDrawer();return}
