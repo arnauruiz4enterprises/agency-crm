@@ -664,7 +664,7 @@ const monday=d=>{d=new Date(d);const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k)
 const addDays=(d,n)=>{d=new Date(d);d.setDate(d.getDate()+n);return d};
 function toast(m,ms){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms||2600)}
 function ink(hex){if(!hex)return'';const c=hex.replace('#','');const f=c.length===3?c.split('').map(x=>x+x).join(''):c;const r=parseInt(f.slice(0,2),16),g=parseInt(f.slice(2,4),16),b=parseInt(f.slice(4,6),16);return(r*299+g*587+b*114)/1000>140?'#0a0a0a':'#fff'}
-const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const ls={get(k,d){try{const v=localStorage.getItem('lb-funnel-demo:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lb-funnel-demo:'+k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- options ---------- */
 const O={
@@ -761,13 +761,20 @@ async function sbLoad(){const all=[];
 function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col])S.d[o.col].delete(o.id)}else{const r=p.new||{};if(S.d[r.col])S.d[r.col].set(r.id,{...(r.data||{}),id:r.id})}rerender()}).subscribe()}catch(e){}}
 async function initStore(){
   if(S.sb){S.mode='sb';await sbLoad();sbSubscribe();return}
-  let db=null;try{if(window.claude&&window.claude.use)db=await window.claude.use('db')}catch(e){}
+  let db=null; // Preview only: never connect to an external store.
   if(db){S.db=db;S.mode='db';let pending=COLS.length;const done=()=>{if(pending>0&&--pending===0){S.loaded=true;rerender()}};
     const timer=setTimeout(()=>{if(!S.loaded){S.loaded=true;S.slow=true;rerender()}},10000);
     COLS.forEach(c=>{let first=true;db.collection(c).limit(1000).onSnapshot(sn=>{const m=new Map();sn.docs.forEach(x=>m.set(x.id,{...x.data(),id:x.id}));
         if(c==='content'&&sn.size>=1000){loadAllContent()}else S.d[c]=m;
         if(first){first=false;done();if(pending===0)clearTimeout(timer)}rerender()},()=>{if(first){first=false;done()}})});
-  }else{S.mode='local';COLS.forEach(c=>{const m=new Map();ls.get('crm:'+c,[]).forEach(r=>m.set(r.id,r));S.d[c]=m});S.loaded=true;rerender()}
+   }else{S.mode='local';S.role='admin';if(!ls.get('seeded',false)){
+  const mid='demo-creator', dest='https://example.com/?demo=main';
+  ls.set('crm:models',[{id:mid,name:'Demo Creator',mstatus:'Onboarding'}]);
+  ls.set('crm:accounts',[{id:'demo-ig',model:mid,name:'Instagram Demo',platform:'Instagram',status:'Pending',of_link:dest},{id:'demo-yt',model:mid,name:'YouTube Demo',platform:'YouTube',status:'Pending',of_link:'https://example.com/?demo=youtube'}]);
+  const page=(id,account,platform,slug,url)=>({id,model:mid,account_id:account,name:platform+' Demo',platform,pub:'Published',format:'Page',slug,page_name:'Demo Creator',bio:'Landing de prueba · destinos de ejemplo',theme:'Dark',online:false,photo:'',dest:url,btn_text:'Destino principal (demo)',buttons:[{id:'social-1',label:'Red social A (demo)',url:'https://example.org/'},{id:'social-2',label:'Red social B (demo)',url:'https://example.net/'}],verify:false,main_page:false});
+  ls.set('crm:linkpages',[page('demo-page-ig','demo-ig','Instagram','demo-instagram',dest),page('demo-page-yt','demo-yt','YouTube','demo-youtube','https://example.com/?demo=youtube')]);
+  ls.set('seeded',true);
+}COLS.forEach(c=>{const m=new Map();ls.get('crm:'+c,[]).forEach(r=>m.set(r.id,r));S.d[c]=m});S.loaded=true;rerender()}
 }
 /* content can exceed one query page: page through by id */
 let lac=false;async function loadAllContent(){if(lac)return;lac=true;try{const m=new Map();let last=null;for(let i=0;i<30;i++){let q=S.db.collection('content').orderBy('sid').limit(1000);if(last!=null)q=q.where('sid','>',last);const sn=await q.get();sn.docs.forEach(x=>m.set(x.id,{...x.data(),id:x.id}));if(sn.size<1000)break;last=sn.docs[sn.size-1].data().sid}
@@ -2407,14 +2414,16 @@ const LP_RES=['index','l','config','api','supabase','readme','favicon','robots']
 const LP_PRE={Instagram:'ig',TikTok:'tt',Twitter:'x',YouTube:'yt','Facebook Page':'fb',Facebook:'fb',Twitch:'tw',Threads:'th',Reddit:'rd',Snapchat:'sc'};
 const normDom=d=>String(d||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/.*$/,'');
 const modelDomain=mid=>normDom((settings().link_domains||{})[mid]);
-const lpHost=p=>normDom(p.domain)||location.host;
-const lpUrl=p=>'https://'+lpHost(p)+'/'+(p.slug||'');
+const lpHost=p=>location.host;
+const lpUrl=p=>location.origin+'/'+(p.slug||''); // Preview host; planned custom domain is metadata only.
 const lpClash=(a,b)=>a.id!==b.id&&a.slug===b.slug&&(!normDom(a.domain)||!normDom(b.domain)||normDom(a.domain)===normDom(b.domain));
 const httpUrl=u=>{try{const x=new URL(String(u||'').trim());return /^https?:$/.test(x.protocol)?x.href:null}catch(e){return null}};
-function loadLinkStats(force){if(S.mode!=='sb'||S.role!=='admin'||!S.sb)return;if(S.linkStats&&!force)return;S.linkStats=S.linkStats||[];S.sb.from('link_stats').select('*').gte('day',iso(addDays(new Date(),-90))).then(({data,error})=>{S.linkStatsErr=error?error.message:null;S.linkStats=data||[];rerender()})}
+function loadLinkStats(force){if(window.LB_FUNNEL_DEMO){S.linkStats=ls.get('linkStats',[]);return}if(S.mode!=='sb'||S.role!=='admin'||!S.sb)return;if(S.linkStats&&!force)return;S.linkStats=S.linkStats||[];S.sb.from('link_stats').select('*').gte('day',iso(addDays(new Date(),-90))).then(({data,error})=>{S.linkStatsErr=error?error.message:null;S.linkStats=data||[];rerender()})}
 function linkSum(pid,n){const from=iso(addDays(new Date(),-(n-1)));const k=String(pid||'');const o={visits:0,clicks:0,clicks_b:0,bots:0};(S.linkStats||[]).forEach(r=>{if(r.page===k&&r.day>=from){o.visits+=r.visits;o.clicks+=r.clicks;o.clicks_b+=r.clicks_b;o.bots+=r.bots}});return o}
+function demoButtonStats(pid,n){const from=iso(addDays(new Date(),-(n-1)));const out=new Map();for(const r of S.linkStats||[]){if(String(r.page)!==String(pid)||r.day<from)continue;for(const [id,v] of Object.entries(r.button_clicks||{})){const old=out.get(id)||{label:v.label,count:0};old.count+=Number(v.count)||0;old.label=v.label||old.label;out.set(id,old)}}return [...out.values()].sort((a,b)=>b.count-a.count)}
+function demoBreakdown(dist){const total=dist.reduce((a,b)=>a+b.count,0);return h('div',{class:'hint',style:'padding:8px 0 14px'},h('b',null,'Distribución de clics por botón · 30 días'),total?dist.map(d=>h('div',{style:'display:flex;justify-content:space-between;gap:8px;padding:4px 0'},d.label,fmt(d.count)+' · '+(d.count/total*100).toFixed(1)+'%')):h('div',null,'Abre la landing y pulsa un botón para registrar el primer clic.'))}
 function newLinkPage(a){const m=a&&S.d.models.get(a.model);const base=((a&&LP_PRE[a.platform])||'')+String(a?a.name:'page').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,'');const mid=a?a.model:(model()||{}).id||null;const domain=modelDomain(mid);let slug=base||'page',i=2;while(rows('linkpages').some(p=>lpClash(p,{id:'',slug,domain}))||LP_RES.includes(slug))slug=base+(i++);
-  return {id:'lp-'+uid(),name:a?a.name:'New page',account_id:a?a.id:null,model:mid,domain,platform:a?a.platform:null,pub:'Draft',format:'Page',slug,page_name:m?m.name:'',bio:'',theme:'Dark',online:true,photo:'',dest:a&&a.of_link||'',dest_b:'',split:50,btn_text:'Mi OnlyFans',btn_img:'',buttons:[],verify:true,main_page:false}}
+  return {id:'lp-'+uid(),name:a?a.name:'New page',account_id:a?a.id:null,model:mid,domain,platform:a?a.platform:null,pub:'Draft',format:'Page',slug,page_name:m?m.name:'',bio:'',theme:'Dark',online:true,photo:'',dest:a&&a.of_link||'',dest_b:'',split:50,btn_text:'Mi OnlyFans',btn_img:'',buttons:[],verify:false,main_page:false}}
 function turnstileDlg(){const site=h('input',{id:'ts_site',autocomplete:'off',placeholder:'0x4AAAA…'}),sec=h('input',{id:'ts_sec',type:'password',autocomplete:'off',placeholder:'Pégala aquí (no se vuelve a mostrar)'});const state=h('div',{class:'hint'},'Comprobando…');
   if(S.sb)S.sb.rpc('link_has_secret').then(({data,error})=>{if(error){state.textContent='Falta ejecutar supabase/links.sql en Supabase ('+error.message+').';return}site.value=(data&&data.sitekey)||'';state.textContent=data&&data.sitekey&&data.secret?'Turnstile está configurado: las páginas con verificación piden la comprobación de Cloudflare.':'Sin configurar: las páginas con verificación usan la comprobación sencilla (botón “Soy una persona”).'});else state.textContent='Solo disponible con la base de datos conectada.';
   openModal(h('form',{class:'dlg',style:'width:min(560px,100%)',onsubmit:async e=>{e.preventDefault();if(!S.sb)return;const a=await S.sb.rpc('link_set_config',{p_k:'turnstile_sitekey',p_v:site.value.trim()});let b={};if(sec.value.trim()||!site.value.trim())b=await S.sb.rpc('link_set_config',{p_k:'turnstile_secret',p_v:site.value.trim()?sec.value.trim():''});const err=a.error||b.error;if(err)return toast('No se pudo guardar: '+err.message);closeModal();toast('Verificación guardada')}},
@@ -2422,8 +2431,8 @@ function turnstileDlg(){const site=h('input',{id:'ts_site',autocomplete:'off',pl
     h('p',{class:'muted',style:'margin-top:0'},'Crea un widget gratis en Cloudflare → Turnstile, añade tu dominio de links y pega aquí las dos claves. La secreta se guarda en tu base de datos y nadie puede leerla desde fuera.'),
     h('div',{class:'f'},h('label',{for:'ts_site'},'Site key'),site),h('div',{class:'f'},h('label',{for:'ts_sec'},'Secret key'),sec),state,
     h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'submit',class:'btn-acc'},'Guardar'))))}
-function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p=JSON.parse(JSON.stringify(orig));p.buttons=Array.isArray(p.buttons)?p.buttons:[];const a=p.account_id&&S.d.accounts.get(p.account_id);
-  const st30=linkSum(orig.id,30);const body=h('div');const err=h('div',{class:'hint',role:'alert',style:'color:var(--danger)'});
+function linkEditor(id){loadLinkStats(true);const orig=S.d.linkpages.get(id);if(!orig)return;const p=JSON.parse(JSON.stringify(orig));p.buttons=(Array.isArray(p.buttons)?p.buttons:[]).map(b=>({...b,id:b.id||'btn-'+uid()}));const a=p.account_id&&S.d.accounts.get(p.account_id);
+  const st30=linkSum(orig.id,30);const dist=demoButtonStats(orig.id,30);const body=h('div');const err=h('div',{class:'hint',role:'alert',style:'color:var(--danger)'});
   const inp=(k,x)=>h('input',{id:'lp_'+k,value:p[k]==null?'':p[k],...(x||{}),oninput:e=>{p[k]=e.target.value}});
   const F=(label,ctl,hint,idFor)=>h('div',{class:'f'},h('label',{for:idFor||ctl.id||null},label),h('div',null,ctl,hint?h('div',{class:'hint'},hint):null));
   const seg=(k,opts)=>h('div',{class:'seg',role:'group'},opts.map(o=>h('button',{type:'button',class:p[k]===o?'on':'','aria-pressed':String(p[k]===o),onclick:()=>{p[k]=o;draw()}},o)));
@@ -2432,8 +2441,8 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
   const draw=()=>{const isPage=p.format!=='Direct (18+)';
     body.replaceChildren(...[
       h('div',{class:'kpis',style:'margin-bottom:12px'},[['Visits · 30 days',fmt(st30.visits)],['OnlyFans clicks',fmt(st30.clicks)],['Conversion',st30.visits?Math.round(st30.clicks/st30.visits*100)+'%':'—'],['Bots filtered',fmt(st30.bots)]].map(([k,v])=>h('div',{class:'kpi'},h('div',{class:'k'},k),h('div',{class:'v',style:'font-size:20px'},v)))),
-      p.dest_b&&st30.clicks?h('div',{class:'hint',style:'margin:-4px 0 10px'},'A/B · Link A: '+fmt(st30.clicks-st30.clicks_b)+' clics · Link B: '+fmt(st30.clicks_b)+' clics'):null,
-      F('Formato',seg('format',['Page','Direct (18+)','Breakout']),p.format==='Page'?'Página con foto, nombre y botones.':p.format==='Direct (18+)'?'Aviso de contenido para mayores de 18 y salto directo a OnlyFans.':'Como Page, y además intenta abrirse en el navegador del móvil cuando se entra desde Instagram, TikTok, etc.'),
+      demoBreakdown(dist),p.dest_b&&st30.clicks?h('div',{class:'hint',style:'margin:-4px 0 10px'},'A/B · Link A: '+fmt(st30.clicks-st30.clicks_b)+' clics · Link B: '+fmt(st30.clicks_b)+' clics'):null,
+      F('Formato',seg('format',['Page','Direct (18+)']),p.format==='Page'?'Página con foto, nombre y botones.':p.format==='Direct (18+)'?'Aviso de contenido para mayores de 18 y salto directo a OnlyFans.':'Como Page, y además intenta abrirse en el navegador del móvil cuando se entra desde Instagram, TikTok, etc.'),
       F('Dirección',h('div',{style:'display:flex;gap:6px;align-items:center'},h('span',{class:'muted',style:'white-space:nowrap'},lpHost(p)+'/'),inp('slug',{placeholder:'igsweetmiranda',autocapitalize:'off',spellcheck:'false'})),'Solo letras minúsculas, números, guion y guion bajo.','lp_slug'),
       F('Cuenta',h('select',{id:'lp_acc',onchange:e=>{p.account_id=e.target.value||null;const x=S.d.accounts.get(p.account_id);if(x){p.name=x.name;p.platform=x.platform;p.model=x.model}}},h('option',{value:''},'— sin cuenta —'),rows('accounts').map(x=>h('option',{value:x.id,selected:x.id===p.account_id},(x.platform?x.platform+' · ':'')+x.name))),'Conecta los clics de esta página con la cuenta en Analytics.'),
       isPage?[F('Nombre',inp('page_name',{maxlength:'60'})),F('Bio',h('textarea',{id:'lp_bio',maxlength:'160',rows:'2',oninput:e=>{p.bio=e.target.value}},p.bio||''),'Máximo 160 caracteres.'),
@@ -2441,14 +2450,12 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
         F('Online now',chk('online','Mostrar la etiqueta verde “Online ahora” bajo el nombre'),null,'lp_online'),
         F('Foto de fondo',inp('photo',{type:'url',placeholder:'https://…/foto.jpg'}),'Link público a una imagen vertical (1080×1920).')]:null,
       F('Destino OnlyFans',h('div',null,inp('dest',{type:'url',placeholder:'https://onlyfans.com/…/c33',list:'lp_tl'}),h('datalist',{id:'lp_tl'},tls.map(t=>h('option',{value:t.url},t.name)))),'Tu tracking link de OnlyFans. Puedes elegir uno de Tracking Links.','lp_dest'),
-      F('A/B test',h('div',{style:'display:grid;grid-template-columns:1fr 90px;gap:6px'},inp('dest_b',{type:'url',placeholder:'Segundo link (opcional)','aria-label':'Segundo link para el A/B test',list:'lp_tl'}),inp('split',{type:'number',min:'0',max:'100','aria-label':'Porcentaje de clics al segundo link'})),'Reparte los clics con otro link. El número es el % que va al segundo.','lp_dest_b'),
       isPage?[F('Texto del botón',inp('btn_text',{maxlength:'40'})),F('Imagen del botón',inp('btn_img',{type:'url',placeholder:'Opcional · https://…'}),'Si pones una imagen, sustituye al botón de texto.'),
         F('Botones · '+p.buttons.length+' de 19',h('div',null,p.buttons.map((b,i)=>h('div',{style:'display:grid;grid-template-columns:1fr 1.6fr auto auto auto;gap:4px;margin-bottom:4px'},h('input',{value:b.label||'',placeholder:'Texto','aria-label':'Texto del botón '+(i+1),oninput:e=>{b.label=e.target.value}}),h('input',{type:'url',value:b.url||'',placeholder:'https://…','aria-label':'Link del botón '+(i+1),oninput:e=>{b.url=e.target.value}}),
             h('button',{type:'button','aria-label':'Subir',disabled:i===0,onclick:()=>{p.buttons.splice(i-1,0,p.buttons.splice(i,1)[0]);draw()}},'↑'),h('button',{type:'button','aria-label':'Bajar',disabled:i===p.buttons.length-1,onclick:()=>{p.buttons.splice(i+1,0,p.buttons.splice(i,1)[0]);draw()}},'↓'),h('button',{type:'button','aria-label':'Quitar botón',onclick:()=>{p.buttons.splice(i,1);draw()}},'✕'))),
-          p.buttons.length<19?h('button',{type:'button',onclick:()=>{p.buttons.push({label:'',url:''});draw()}},'＋ Add button'):null))]:null,
-      F('Verificación humana',chk('verify','Pedir a cada visitante que confirme que es una persona antes de ver los links'),'Con Turnstile configurado usa la comprobación de Cloudflare; si no, un botón sencillo.','lp_verify'),
+          p.buttons.length<19?h('button',{type:'button',onclick:()=>{p.buttons.push({id:'btn-'+uid(),label:'',url:''});draw()}},'＋ Add button'):null))]:null,
       F('Página principal',chk('main_page','Mostrar esta página en la raíz del dominio ('+lpHost(p)+')'),null,'lp_main_page')].flat(9).filter(Boolean))};
-  const save=pub=>{err.textContent='';p.slug=String(p.slug||'').trim().toLowerCase();p.split=Math.max(0,Math.min(100,+p.split||0));p.buttons=p.buttons.filter(b=>b.label||b.url).map(b=>({label:String(b.label||'').trim(),url:String(b.url||'').trim()}));
+  const save=pub=>{err.textContent='';p.slug=String(p.slug||'').trim().toLowerCase();p.split=Math.max(0,Math.min(100,+p.split||0));p.buttons=p.buttons.filter(b=>b.label||b.url).map(b=>({id:b.id||'btn-'+uid(),label:String(b.label||'').trim(),url:String(b.url||'').trim()}));p.verify=false;p.dest_b='';p.online=false;
     if(!/^[a-z0-9][a-z0-9_-]{1,48}$/.test(p.slug))return err.textContent='La dirección necesita entre 2 y 49 caracteres: minúsculas, números, guion o guion bajo.';
     if(LP_RES.includes(p.slug))return err.textContent='Esa dirección está reservada. Elige otra.';
     if(rows('linkpages').some(x=>lpClash(x,p)))return err.textContent='Ya hay otra página con esa dirección en este dominio.';
@@ -2469,14 +2476,14 @@ function domainDlg(m){const old=modelDomain(m.id);const i=h('input',{id:'lp_dom'
       put('settings','main',{...settings(),link_domains:{...(settings().link_domains||{}),[m.id]:d||null}});
       rows('linkpages').forEach(p=>{if(p.model===m.id&&normDom(p.domain)===old)put('linkpages',p.id,{...p,domain:d},true)});closeModal();toast(d?'Dominio guardado: '+d:'Ahora usa la dirección del CRM')}},
     h('h2',null,'Dominio de '+m.name,h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
-    h('p',{class:'muted',style:'margin-top:0'},'Cada modelo puede tener su propio dominio. Primero añádelo al proyecto en Vercel (Settings → Domains) y copia en tu proveedor los registros DNS que te indique. Después escríbelo aquí: todas las páginas de este modelo pasan a usarlo. Vacío = dirección del CRM.'),
+    h('p',{class:'muted',style:'margin-top:0'},'Dominio previsto para esta modelo. En esta prueba se guarda únicamente como configuración local y los enlaces siguen utilizando el host de pruebas. No se modifica DNS ni Vercel.'),
     h('div',{class:'f'},h('label',{for:'lp_dom'},'Dominio'),i),h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'submit',class:'btn-acc'},'Guardar'))))}
-function linkPagesView(root){loadLinkStats();const pages=mine('linkpages');const accs=mine('accounts').filter(a=>a.name&&a.platform);const cm=model();const free=accs.filter(a=>!pages.some(p=>p.account_id===a.id));
+function linkPagesView(root){loadLinkStats();root.append(h('div',{class:'hint',style:'padding:12px 16px;font-weight:600'},'LB Creators · DEMO AISLADA · datos ficticios y estadísticas solo de este navegador. Sin conexión a producción.'));const pages=mine('linkpages');const accs=mine('accounts').filter(a=>a.name&&a.platform);const cm=model();const free=accs.filter(a=>!pages.some(p=>p.account_id===a.id));
   const create=a=>{const p=newLinkPage(a);put('linkpages',p.id,p);linkEditor(p.id)};
   root.append(h('div',{class:'wrap',style:'max-width:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center'},
     h('button',{type:'button',class:'btn-acc',onclick:e=>pop(e.currentTarget,[h('div',{class:'opt',onclick:()=>{closePop();create(null)}},'Página sin cuenta'),...free.map(a=>h('div',{class:'opt',onclick:()=>{closePop();create(a)}},platIcon(a.platform),' ',a.name))])},'＋ New page'),
-    cm?h('button',{type:'button',title:'Dominio propio de los links de '+cm.name,onclick:()=>domainDlg(cm)},'Dominio de '+cm.name+': '+(modelDomain(cm.id)||location.host)):null,
-    h('button',{type:'button',onclick:turnstileDlg},'Verificación humana'),h('button',{type:'button',onclick:()=>loadLinkStats(true),title:'Actualizar estadísticas'},'↻ Stats')));
+    cm?h('button',{type:'button',title:'Dominio previsto (sin DNS) de '+cm.name,onclick:()=>domainDlg(cm)},'Dominio previsto de '+cm.name+': '+(modelDomain(cm.id)||'Sin asignar')):null,
+    h('button',{type:'button',onclick:()=>{loadLinkStats(true);rerender()},title:'Actualizar estadísticas'},'↻ Stats')));
   if(S.linkStatsErr)root.append(h('div',{class:'empty',style:'padding:8px 16px;color:var(--danger)'},'Las páginas públicas todavía no están activas: falta ejecutar supabase/links.sql en Supabase. ('+S.linkStatsErr+')'));
   const heads=['Platform','Page','Format','Address','Verification','Visits · 30d','OF clicks','Conversion','Bots filtered','Editor'];
   const lv=h('div',{class:'lv',style:'--cols:220px 130px 110px 120px 280px 110px 110px 110px 110px 110px 130px'});lv.append(h('div',{class:'lhead'},h('div',null,'Account'),heads.map(x=>h('div',null,x))));
@@ -3003,6 +3010,8 @@ async function boot(){
 function recoverScreen(){const a=$('#auth');a.classList.add('on');const pw=h('input',{id:'au_new',type:'password',autocomplete:'new-password',minlength:'8',required:true});const note=h('div',{class:'auth-msg',role:'status'});
   a.replaceChildren(h('div',{class:'auth-card'},h('form',{class:'auth-box',onsubmit:async e=>{e.preventDefault();const {error}=await S.sb.auth.updateUser({password:pw.value});if(error){note.textContent=error.message;note.className='auth-msg err'}else{note.textContent='Contraseña cambiada. Ya puedes usar la app.';note.className='auth-msg';setTimeout(()=>location.reload(),1200)}}},h('b',null,'Nueva contraseña'),h('label',{for:'au_new'},'Contraseña (mínimo 8 caracteres)'),pw,h('button',{type:'submit',class:'btn-acc',style:'margin-top:8px'},'Guardar'),note)))}
 $('#outBtn').addEventListener('click',()=>S.sb&&S.sb.auth.signOut());
+window.addEventListener('storage',e=>{if(e.key==='lb-funnel-demo:linkStats'){loadLinkStats(true);rerender()}});window.addEventListener('pageshow',()=>{if(S.loaded){loadLinkStats(true);rerender()}});
+if(!location.hash)location.hash='funneling-linkpages';
 boot();
 </script>
 </body>
