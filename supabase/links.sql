@@ -109,4 +109,8 @@ insert into public.docs (col,id,data) values
  ('accounts','demo-account','{"name":"Cuenta ficticia","platform":"Instagram"}'),
  ('linkpages','demo-page','{"account_id":"demo-account","pub":"Published","slug":"demo-lb","page_name":"Creadora ficticia","bio":"Página de pruebas de Eleve","format":"Page","dest":"https://example.com/","btn_text":"Destino principal","buttons":[{"id":"details","label":"Más información","url":"https://example.com/info"}]}')
 on conflict (col,id) do nothing;
+insert into public.docs(col,id,data) values ('models','demo-creator','{"name":"Creadora ficticia"}') on conflict do nothing;
+update public.docs set model='demo-creator',data=data || '{"model":"demo-creator"}'::jsonb
+where (col,id) in (('linkpages','demo-page'),('accounts','demo-account'))
+  and model is null and data->>'model' is null;
 commit;
