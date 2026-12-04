@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eleve Creators</title>
+<title>Eleve</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -2482,7 +2482,7 @@ function domainDlg(m){const old=modelDomain(m.id);const i=h('input',{id:'lp_dom'
     h('h2',null,'Dominio de '+m.name,h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     h('p',{class:'muted',style:'margin-top:0'},'Dominio previsto para esta modelo. En esta prueba se guarda únicamente como configuración local y los enlaces siguen utilizando el host de pruebas. No se modifica DNS ni Vercel.'),
     h('div',{class:'f'},h('label',{for:'lp_dom'},'Dominio'),i),h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'submit',class:'btn-acc'},'Guardar'))))}
-function linkPagesView(root){loadLinkStats();root.append(h('div',{class:'hint',style:'padding:12px 16px;font-weight:600'},window.LB_FUNNEL_STAGING?'LB Creators · STAGING · datos ficticios y métricas compartidas.':'LB Creators · DEMO AISLADA · datos ficticios y estadísticas solo de este navegador.'));const pages=mine('linkpages');const accs=mine('accounts').filter(a=>a.name&&a.platform);const cm=model();const free=accs.filter(a=>!pages.some(p=>p.account_id===a.id));
+function linkPagesView(root){loadLinkStats();root.append(h('div',{class:'hint',style:'padding:12px 16px;font-weight:600'},window.LB_FUNNEL_STAGING?'Eleve · STAGING · datos ficticios y métricas compartidas.':'Eleve · DEMO AISLADA · datos ficticios y estadísticas solo de este navegador.'));const pages=mine('linkpages');const accs=mine('accounts').filter(a=>a.name&&a.platform);const cm=model();const free=accs.filter(a=>!pages.some(p=>p.account_id===a.id));
   const create=a=>{const p=newLinkPage(a);put('linkpages',p.id,p);linkEditor(p.id)};
   root.append(h('div',{class:'wrap',style:'max-width:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center'},
     h('button',{type:'button',class:'btn-acc',onclick:e=>pop(e.currentTarget,[h('div',{class:'opt',onclick:()=>{closePop();create(null)}},'Página sin cuenta'),...free.map(a=>h('div',{class:'opt',onclick:()=>{closePop();create(a)}},platIcon(a.platform),' ',a.name))])},'＋ New page'),

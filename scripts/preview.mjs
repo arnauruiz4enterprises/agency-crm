@@ -12,7 +12,7 @@ if (preview) {
   writeFileSync('config.js', [
     'window.LB_FUNNEL_STAGING=true;',
     'window.LB_FUNNEL_DEMO=false;',
-    'window.AGENCY_NAME="LB Creators · STAGING";',
+    'window.AGENCY_NAME="Eleve · STAGING";',
     'window.SB_URL="https://' + ref + '.supabase.co";',
     'window.SB_KEY=' + JSON.stringify(key) + ';',
   ].join('\n'));

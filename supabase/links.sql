@@ -107,6 +107,6 @@ grant execute on function public.staging_link_stats(date) to authenticated;
 
 insert into public.docs (col,id,data) values
  ('accounts','demo-account','{"name":"Cuenta ficticia","platform":"Instagram"}'),
- ('linkpages','demo-page','{"account_id":"demo-account","pub":"Published","slug":"demo-lb","page_name":"Creadora ficticia","bio":"Página de pruebas de LB Creators","format":"Page","dest":"https://example.com/","btn_text":"Destino principal","buttons":[{"id":"details","label":"Más información","url":"https://example.com/info"}]}')
+ ('linkpages','demo-page','{"account_id":"demo-account","pub":"Published","slug":"demo-lb","page_name":"Creadora ficticia","bio":"Página de pruebas de Eleve","format":"Page","dest":"https://example.com/","btn_text":"Destino principal","buttons":[{"id":"details","label":"Más información","url":"https://example.com/info"}]}')
 on conflict (col,id) do nothing;
 commit;
