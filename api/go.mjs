@@ -1,7 +1,7 @@
 // Eleve · salida de un botón: /go/<token>.
 // 1) comprueba la firma y la caducidad del token; 2) si el botón está protegido (OnlyFans / +18)
 // exige la verificación humana de Cloudflare; 3) registra el clic y redirige (302) al destino.
-import { loadCfg, rpc, readToken, classify, turnstileOk, esc, htmlHeaders, CSS, notFound } from './_lb.mjs';
+import { loadCfg, rpc, readToken, classify, tsFor, turnstileOk, esc, htmlHeaders, CSS, notFound } from './_lb.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -17,11 +17,11 @@ function page(lang, inner, status, script) {
   return new Response(html, { status, headers: htmlHeaders() });
 }
 
-function challenge(cfg, tok, d, failed) {
+function challenge(ts, tok, d, failed) {
   const lang = d.l === 'es' ? 'es' : 'en', t = T[lang];
   const inner = `<form class="gate" method="POST" action="/go/${esc(tok)}"><h2>${esc(t.t)}</h2><p>${esc(t.p)}</p>
 ${failed ? `<p class="err" role="alert">${esc(t.bad)}</p>` : ''}
-<div id="tsw"><div class="cf-turnstile" data-sitekey="${esc(cfg.tsSite)}" data-theme="dark" data-callback="lbOk"></div></div>
+<div id="tsw"><div class="cf-turnstile" data-sitekey="${esc(ts.site)}" data-theme="dark" data-callback="lbOk"></div></div>
 <noscript><p class="err">JavaScript is required.</p></noscript></form>`;
   const script = `<script>function lbOk(t){setTimeout(function(){location.replace(location.pathname+'?c='+encodeURIComponent(t))},200)}</script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
@@ -49,20 +49,22 @@ export default async function handler(req) {
   if (req.method === 'POST') {
     try { const f = await req.formData(); cap = f.get('cf-turnstile-response'); } catch (e) { cap = null; }
   }
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || url.host).toLowerCase().replace(/:\d+$/, '');
+  const ts = gated ? await tsFor(cfg, host) : null;
   if (gated) {
-    if (!cfg.tsSecret || !cfg.tsSite) {
+    if (!ts.secret || !ts.site) {
       console.error('link engine: Turnstile not configured; gated click allowed without check');
     } else if (!cap) {
       if (c.bot) { try { await rpc(cfg, 'lb_block', { p_key: cfg.serverKey, p_page: d.p }); } catch (e) {} }
-      return challenge(cfg, tok, d, false);
-    } else if (!(await turnstileOk(cfg, cap, c.ip))) {
+      return challenge(ts, tok, d, false);
+    } else if (!(await turnstileOk(ts, cap, c.ip))) {
       try { await rpc(cfg, 'lb_block', { p_key: cfg.serverKey, p_page: d.p }); } catch (e) {}
-      return challenge(cfg, tok, d, true);
+      return challenge(ts, tok, d, true);
     }
   }
   let dest = null;
   try {
-    dest = await rpc(cfg, 'lb_go', { p_key: cfg.serverKey, p_visit: d.v, p_page: d.p, p_button: d.b, p_verified: gated && !!cfg.tsSecret });
+    dest = await rpc(cfg, 'lb_go', { p_key: cfg.serverKey, p_visit: d.v, p_page: d.p, p_button: d.b, p_verified: gated && !!(ts && ts.secret) });
   } catch (e) { console.error('lb_go', e.message); return notFound(503); }
   if (typeof dest !== 'string' || !/^https:\/\//.test(dest)) return expired(d);
   return new Response(null, {

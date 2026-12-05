@@ -1,6 +1,6 @@
 // Eleve · landing pública (Social o Direct 18+), renderizada en el servidor.
 // El HTML nunca contiene los destinos: cada botón apunta a /go/<token firmado>.
-import { loadCfg, isCrmHost, rpc, signToken, classify, visitorHash, esc, htmlHeaders, CSS, SOCIAL, notFound } from './_lb.mjs';
+import { loadCfg, isCrmHost, rpc, signToken, classify, visitorHash, tsFor, esc, htmlHeaders, CSS, SOCIAL, notFound } from './_lb.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -58,7 +58,7 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)r
 if(C.go){var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a)}}
 })();`;
 
-function render(page, toks, c, cfg, goId, lang) {
+function render(page, toks, c, tsSite, goId, lang) {
   const t = T[lang] || T.en;
   const direct = page.format === 'Direct (18+)';
   const warm = page.theme === 'Warm minimal';
@@ -109,7 +109,7 @@ ${page.buttons.map(btn).join('\n')}
   }
   const help = `<div class="sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="gate"><h2 id="helpT">${esc(t.helpT)}</h2><p>${esc(t.helpP)}</p>
 <button class="btn" type="button" data-retry>${esc(t.retry)}</button><button class="btn sec" type="button" data-here>${esc(t.here)}</button></div></div>`;
-  const conf = JSON.stringify({ site: cfg.tsSite || '', escape: !!page.escape, app: c.app, os: c.os, go: goId || null }).replace(/</g, '\\u003c');
+  const conf = JSON.stringify({ site: tsSite || '', escape: !!page.escape, app: c.app, os: c.os, go: goId || null }).replace(/</g, '\\u003c');
   const title = direct ? (lang === 'es' ? 'Solo adultos' : 'Adults only') : (page.name || '');
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -119,7 +119,7 @@ ${page.buttons.map(btn).join('\n')}
 ${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
 <script>${CLIENT}</script>
-${cfg.tsSite ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=lbTs" async defer></script>' : ''}
+${tsSite ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=lbTs" async defer></script>' : ''}
 </body></html>`;
 }
 
@@ -159,6 +159,7 @@ export default async function handler(req) {
   }
   let goId = url.searchParams.get('go');
   if (!goId || !/^[a-zA-Z0-9_-]{1,80}$/.test(goId) || !toks[goId] || c.app || c.bot) goId = null;
-  const html = render(page, toks, c, cfg, goId, lang);
+  const ts = await tsFor(cfg, host);
+  const html = render(page, toks, c, ts.site, goId, lang);
   return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers: htmlHeaders() });
 }

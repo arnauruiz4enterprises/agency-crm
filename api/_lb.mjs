@@ -108,10 +108,21 @@ export async function visitorHash(cfg, c) {
 }
 
 // ---------- Turnstile ----------
-export async function turnstileOk(cfg, token, ip) {
-  if (!cfg.tsSecret) return true; // sin configurar: no se bloquea a nadie (se avisa en los logs)
+// Widget para un dominio: el asignado en el CRM (tabla lb_turnstile) o, si no hay, el de las variables de Vercel.
+export async function tsFor(cfg, host) {
+  if (!isCrmHost(host, cfg)) {
+    try {
+      const w = await rpc(cfg, 'lb_ts_for', { p_key: cfg.serverKey, p_host: host });
+      if (w && w.site && w.secret) return { site: w.site, secret: w.secret };
+    } catch (e) { console.error('lb_ts_for', e.message); }
+  }
+  return { site: cfg.tsSite, secret: cfg.tsSecret };
+}
+
+export async function turnstileOk(ts, token, ip) {
+  if (!ts.secret) return true; // sin configurar: no se bloquea a nadie (se avisa en los logs)
   if (!token || typeof token !== 'string' || token.length > 4096) return false;
-  const body = new URLSearchParams({ secret: cfg.tsSecret, response: token });
+  const body = new URLSearchParams({ secret: ts.secret, response: token });
   if (ip) body.set('remoteip', ip);
   try {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
