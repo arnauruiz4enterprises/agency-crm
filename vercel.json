@@ -34,6 +34,10 @@
       "destination": "/"
     },
     {
+      "source": "/i/:path*",
+      "destination": "/api/img?p=:path*"
+    },
+    {
       "source": "/go/:t([A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+)",
       "destination": "/api/go?t=:t"
     },

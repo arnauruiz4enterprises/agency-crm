@@ -58,15 +58,23 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)r
 if(C.go){var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a)}}
 })();`;
 
-function render(page, toks, c, tsSite, goId, lang) {
+// img:<ruta> → /i/<ruta> (servida desde el dominio de la modelo)
+const imgSrc = (v, abs) => (typeof v === 'string' && v.startsWith('img:') ? (abs || '') + '/i/' + v.slice(4) : v);
+// Simple Icons: con color usa el de la marca, salvo las marcas negras (no se verían sobre fondo oscuro)
+const DARK_BRANDS = new Set(['x', 'tiktok', 'threads', 'applemusic']);
+const iconUrl = (slug, color) => 'https://cdn.simpleicons.org/' + slug + (color && !DARK_BRANDS.has(slug) ? '' : '/ffffff');
+
+function render(page, toks, c, tsSite, goId, lang, host) {
   const t = T[lang] || T.en;
   const direct = page.format === 'Direct (18+)';
   const warm = page.theme === 'Warm minimal';
+  page = { ...page, photo: imgSrc(page.photo), buttons: page.buttons.map(b => ({ ...b, img: imgSrc(b.img) })) };
   const photo = page.photo ? `url(${JSON.stringify(page.photo)})` : '';
+  const bIcon = (b) => { const ic = SOCIAL[b.platform]; return ic && ic[0] ? `<img class="bi" src="${iconUrl(ic[0], page.icon_color)}" alt="" onerror="this.remove()">` : ''; };
   const btn = (b) => {
     const a = `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
     if (b.img) return `<a class="btn img" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
-    return `<a class="btn${b.main ? ' main' : ''}" ${a}>${esc(b.label)}</a>`;
+    return `<a class="btn${b.main ? ' main' : ''}" ${a}>${bIcon(b)}${esc(b.label)}</a>`;
   };
   const card = !direct && page.theme !== 'Dark' && page.theme !== 'Warm minimal';
   const attrs = (b) => `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
@@ -79,7 +87,7 @@ function render(page, toks, c, tsSite, goId, lang) {
     const sub = [page.username ? '@' + esc(page.username) : '', page.online ? `<span class="dot"></span>${esc(t.online)}` : ''].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
     const icon = (b) => {
       const ic = SOCIAL[b.platform] || ['', (b.platform || b.label || '?').slice(0, 2)];
-      const img = ic[0] ? `<img src="https://cdn.simpleicons.org/${ic[0]}/ffffff" alt="" loading="lazy" onerror="this.remove()">` : '';
+      const img = ic[0] ? `<img src="${iconUrl(ic[0], page.icon_color)}" alt="" loading="lazy" onerror="this.remove()">` : '';
       return `<a ${attrs(b)} aria-label="${esc(b.label || b.platform)}" title="${esc(b.label || b.platform)}"><span aria-hidden="true">${esc(ic[1])}</span>${img}</a>`;
     };
     const feat = main ? (main.img
@@ -114,7 +122,7 @@ ${page.buttons.map(btn).join('\n')}
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
-<title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${page.og_image && !direct ? `<meta property="og:image" content="${esc(page.og_image)}">` : ''}
+<title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${page.og_image && !direct ? `<meta property="og:image" content="${esc(imgSrc(page.og_image, 'https://' + host))}">` : ''}
 <style>${CSS}</style></head><body${card ? ' class="pf"' : warm && !direct ? ' class="warm"' : ''}>
 ${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
@@ -160,6 +168,6 @@ export default async function handler(req) {
   let goId = url.searchParams.get('go');
   if (!goId || !/^[a-zA-Z0-9_-]{1,80}$/.test(goId) || !toks[goId] || c.app || c.bot) goId = null;
   const ts = await tsFor(cfg, host);
-  const html = render(page, toks, c, ts.site, goId, lang);
+  const html = render(page, toks, c, ts.site, goId, lang, host);
   return new Response(req.method === 'HEAD' ? null : html, { status: 200, headers: htmlHeaders() });
 }

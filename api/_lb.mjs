@@ -214,7 +214,8 @@ body.pf{background:#1d1d1f}body.pf main{justify-content:flex-start;padding-top:1
 .feat img{width:100%;aspect-ratio:760/552;object-fit:cover;display:block}
 .feat span{position:absolute;left:0;right:0;bottom:0;padding:16px;font-weight:800;font-size:19px;background:linear-gradient(180deg,#0000,#000c)}
 .feat.noimg span{position:static;display:block;background:none;padding:20px 16px}
-.pf .btn{margin-top:0}`;
+.pf .btn{margin-top:0}
+.btn .bi{width:20px;height:20px;flex:none}`;
 
 // Iconos de redes (Simple Icons). Si una imagen no carga se ve la abreviatura.
 export const SOCIAL = {

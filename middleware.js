@@ -16,10 +16,12 @@ export default function middleware(req) {
   const url = new URL(req.url);
   if (crmHost(req.headers.get('host') || url.hostname)) return; // CRM y previews: comportamiento normal
   const p = url.pathname;
-  if (p.startsWith('/api/page') || p.startsWith('/api/go')) return; // destino interno de las reescrituras
+  if (p.startsWith('/api/page') || p.startsWith('/api/go') || p.startsWith('/api/img')) return; // destino interno de las reescrituras
   if (p === '/robots.txt') {
     return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=3600' } });
   }
+  const im = p.match(/^\/i\/([A-Za-z0-9][A-Za-z0-9\/_.-]{2,200})$/);
+  if (im && !im[1].includes('..')) return rewrite(req, '/api/img?p=' + encodeURIComponent(im[1]));
   let m = p.match(/^\/go\/([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/);
   if (m) return rewrite(req, '/api/go?t=' + encodeURIComponent(m[1]) + (url.searchParams.get('c') ? '&c=' + encodeURIComponent(url.searchParams.get('c')) : ''));
   m = p.match(/^\/([a-z0-9_-]{1,80})?\/?$/i);
