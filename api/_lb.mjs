@@ -116,6 +116,12 @@ export async function turnstileOk(cfg, token, ip) {
   try {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
     const j = await r.json();
+    if (!(j && j.success)) {
+      const codes = (j && j['error-codes']) || [];
+      // Errores de configuración (clave secreta mal copiada, dominio no autorizado…) se ven en los logs de Vercel.
+      if (codes.some(c => /secret|sitekey|internal/.test(c))) console.error('turnstile config error', codes.join(','));
+      else console.warn('turnstile rejected', codes.join(','));
+    }
     return !!(j && j.success);
   } catch (e) {
     console.error('turnstile siteverify failed', e && e.message);
