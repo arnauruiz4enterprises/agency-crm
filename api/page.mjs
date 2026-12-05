@@ -73,7 +73,7 @@ function render(page, toks, c, tsSite, goId, lang, host) {
   const direct = page.format === 'Direct (18+)';
   const warm = page.theme === 'Warm minimal';
   // Vista previa al compartir (Instagram, WhatsApp, Telegram…): la imagen elegida o, si no hay, la portada
-  const ogRaw = direct ? null : (page.og_image || page.photo || null);
+  const ogRaw = direct ? null : (page.og_auto || page.og_image || page.photo || null);
   page = { ...page, photo: imgSrc(page.photo), buttons: page.buttons.map(b => ({ ...b, img: imgSrc(b.img) })) };
   const photo = page.photo ? `url(${JSON.stringify(page.photo)})` : '';
   const ist = iconStyle(page);

@@ -20,7 +20,7 @@ begin
                        when coalesce((d->>'icon_color')::boolean, false) then 'color' else 'mix' end,
     'cover_y', case when coalesce(d->>'cover_y', '') ~ '^[0-9]{1,3}$' then least(100, (d->>'cover_y')::int) else 20 end,
     'theme', d->>'theme', 'online', coalesce((d->>'online')::boolean, false),
-    'photo', public.lb_img(d->>'photo'), 'og_image', public.lb_img(d->>'og_image'),
+    'photo', public.lb_img(d->>'photo'), 'og_image', public.lb_img(d->>'og_image'), 'og_auto', public.lb_img(d->>'og_auto'),
     'escape', coalesce((d->>'escape')::boolean, true),
     'lang', case when d->>'lang' in ('es', 'en') then d->>'lang' else 'en' end,
     'buttons', (select coalesce(jsonb_agg(b - 'url' - 'url_b' - 'split' - '_o'), '[]'::jsonb)
