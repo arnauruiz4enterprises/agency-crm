@@ -2468,7 +2468,7 @@ async function lpShareImg(src){const r=await fetch(lpImg(src));if(!r.ok)throw ne
 async function lpEnsureShare(p){const src=p.format==='Direct (18+)'?'':(p.og_image||p.photo||'');if(!src){p.og_auto='';p.og_auto_src='';return false}
   if(p.og_auto&&p.og_auto_src===src)return false;p.og_auto=await lpUpload(await lpShareImg(src),p);p.og_auto_src=src;return true}
 let lpShareRun=false;
-async function lpShareBackfill(){if(lpShareRun||!S.sb||!LBV2()||window.LB_FUNNEL_STAGING||!canEdit())return;lpShareRun=true;
+async function lpShareBackfill(){if(lpShareRun||!S.sb||!LBV2()||window.LB_FUNNEL_STAGING||!canEdit())return;if(!S.loaded||!rows('linkpages').length){setTimeout(lpShareBackfill,2000);return}lpShareRun=true;
   for(const x of rows('linkpages')){const src=x.format==='Direct (18+)'?'':(x.og_image||x.photo||'');if(!src||(x.og_auto&&x.og_auto_src===src))continue;
     try{const c=JSON.parse(JSON.stringify(x));if(await lpEnsureShare(c))await put('linkpages',c.id,c,true)}catch(e){console.warn('share image',x.id,e.message)}}}
 function lpPreviewDoc(p){const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const es=p.lang==='es';
