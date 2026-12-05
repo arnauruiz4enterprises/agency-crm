@@ -30,11 +30,13 @@ window.lbTs=function(){try{turnstile.render('#ts',{sitekey:C.site,appearance:'in
  'before-interactive-callback':function(){$('#tsw').hidden=false}})}catch(e){}};
 function ts(ms){if(!C.site)return Promise.resolve(null);if(tok)return Promise.resolve(tok);
  return new Promise(function(r){wait.push(r);setTimeout(function(){r(null)},ms)})}
-function go(a){if(busy)return;busy=true;a.classList.add('busy');var g=a.getAttribute('data-g')==='1';
+function tab(){if(C.app)return null;var w=null;try{w=window.open('','_blank');if(w){w.opener=null;try{w.document.documentElement.style.background='#141416'}catch(e){}}}catch(e){w=null}return w}
+function go(a,same){if(busy)return;busy=true;a.classList.add('busy');var g=a.getAttribute('data-g')==='1',w=same?null:tab();
  if(g&&!tok&&!$('#tsw').hidden)try{$('#tsw').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
  ts(g?($('#tsw').hidden?8000:90000):0).then(function(t){var h=a.getAttribute('href');
   if(t&&g){h+='?c='+encodeURIComponent(t);tok=null;try{turnstile.reset('#ts')}catch(e){}}
-  location.href=h;setTimeout(function(){busy=false;a.classList.remove('busy')},4000)})}
+  var nw=false;if(w&&!w.closed){try{w.location.replace(h);nw=true}catch(e){try{w.close()}catch(x){}}}
+  if(!nw)location.href=h;setTimeout(function(){busy=false;a.classList.remove('busy')},nw?800:4000)})}
 function sheet(id,show){var s=$(id);if(s)s.hidden=!show}
 function escapeApp(a){var url=location.origin+location.pathname+'?go='+encodeURIComponent(a.getAttribute('data-id'))+'&e=1',
  s=url.replace(/^https?:\\/\\//,''),x;
@@ -55,7 +57,7 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)r
  if(t.closest('[data-retry]')){sheet('#help',false);if(pend)escapeApp(pend);return}
  if(t.closest('[data-here]')){sheet('#help',false);if(pend)go(pend);return}
  if(t.closest('[data-exit]')){if(history.length>1)history.back();else location.replace('about:blank')}});
-if(C.go){var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a)}}
+if(C.go){var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a,true)}}
 })();`;
 
 // img:<ruta> → /i/<ruta> (servida desde el dominio de la modelo)
