@@ -141,7 +141,7 @@ export function htmlHeaders(extra) {
       "connect-src 'self' https://challenges.cloudflare.com",
       "img-src https: data:",
       "style-src 'unsafe-inline'",
-      "form-action 'self'",
+      "form-action 'self' https:",
       "base-uri 'none'",
       "frame-ancestors 'none'",
     ].join('; '),

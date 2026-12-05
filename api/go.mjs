@@ -23,7 +23,7 @@ function challenge(cfg, tok, d, failed) {
 ${failed ? `<p class="err" role="alert">${esc(t.bad)}</p>` : ''}
 <div id="tsw"><div class="cf-turnstile" data-sitekey="${esc(cfg.tsSite)}" data-theme="dark" data-callback="lbOk"></div></div>
 <noscript><p class="err">JavaScript is required.</p></noscript></form>`;
-  const script = `<script>function lbOk(){var f=document.querySelector('form');setTimeout(function(){f.submit()},250)}</script>
+  const script = `<script>function lbOk(t){setTimeout(function(){location.replace(location.pathname+'?c='+encodeURIComponent(t))},200)}</script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
   return page(lang, inner, failed ? 403 : 200, script);
 }
