@@ -25,7 +25,24 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.lb_key_ok(text) from public, anon, authenticated;
 
--- 2. Tracking: se amplían las tablas existentes (no se duplican)
+-- 2. Tracking (en staging ya existían del prototipo; en producción se crean aquí)
+create table if not exists public.funnel_visits (
+  id uuid primary key,
+  page text not null,
+  account text,
+  created_at timestamptz not null default now()
+);
+create index if not exists funnel_visits_page_time on public.funnel_visits(page, created_at);
+create table if not exists public.funnel_clicks (
+  visit uuid references public.funnel_visits(id) on delete cascade,
+  button text,
+  label text not null,
+  primary key (visit, button)
+);
+alter table public.funnel_visits enable row level security;
+alter table public.funnel_clicks enable row level security;
+revoke all on public.funnel_visits, public.funnel_clicks from public, anon, authenticated;
+
 alter table public.funnel_visits
   add column if not exists host text,
   add column if not exists slug text,
@@ -219,8 +236,7 @@ grant execute on function public.lb_page(text, text, text, boolean), public.lb_v
   public.lb_go(text, uuid, text, text, boolean), public.lb_block(text, text) to anon;
 
 -- 4. Estadísticas para el CRM (solo admin)
-drop function if exists public.staging_link_stats(date);
-create or replace function public.staging_link_stats(p_from date) returns jsonb
+create or replace function public.link_stats_v2(p_from date) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with v as (
     select v.id, v.page, v.account, v.visitor, v.app, v.is_bot, v.entry,
@@ -265,10 +281,17 @@ language sql stable security definer set search_path = '' as $$
   left join ct on ct.page = vt.page and ct.account is not distinct from vt.account and ct.day = vt.day
   left join bc on bc.page = vt.page and bc.account is not distinct from vt.account and bc.day = vt.day;
 $$;
-revoke all on function public.staging_link_stats(date) from public, anon, authenticated;
-grant execute on function public.staging_link_stats(date) to authenticated;
+revoke all on function public.link_stats_v2(date) from public, anon, authenticated;
+grant execute on function public.link_stats_v2(date) to authenticated;
 
--- 5. La página antigua (l.html) ya no se usa: se retira el acceso público a sus RPC
-revoke execute on function public.staging_link_page(text), public.staging_link_hit(text, uuid, text) from anon, authenticated;
+-- 5. Retirar el acceso público a los sistemas anteriores, si existen en esta base de datos
+do $$ begin
+  if to_regprocedure('public.staging_link_page(text)') is not null then
+    revoke execute on function public.staging_link_page(text), public.staging_link_hit(text, uuid, text) from public, anon, authenticated;
+  end if;
+end $$;
+-- El motor antiguo de main (link_page / link_open / link_hit) entrega destinos sin verificación.
+-- Revocarlo SOLO cuando el motor nuevo esté desplegado en producción:
+--   revoke execute on function public.link_page(text, text), public.link_open(text, text, text), public.link_hit(text, text, text) from public, anon, authenticated;
 
 commit;
