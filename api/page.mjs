@@ -63,6 +63,8 @@ const imgSrc = (v, abs) => (typeof v === 'string' && v.startsWith('img:') ? (abs
 // Simple Icons: con color usa el de la marca, salvo las marcas negras (no se verían sobre fondo oscuro)
 const DARK_BRANDS = new Set(['x', 'tiktok', 'threads', 'applemusic']);
 const iconUrl = (slug, color) => 'https://cdn.simpleicons.org/' + slug + (color && !DARK_BRANDS.has(slug) ? '' : '/ffffff');
+// Estilo de iconos: mix = redes en blanco y botones en color (como Julia) · color · white
+const iconStyle = (p) => (['mix', 'color', 'white'].includes(p.icon_style) ? p.icon_style : p.icon_color ? 'color' : 'mix');
 
 function render(page, toks, c, tsSite, goId, lang, host) {
   const t = T[lang] || T.en;
@@ -70,7 +72,8 @@ function render(page, toks, c, tsSite, goId, lang, host) {
   const warm = page.theme === 'Warm minimal';
   page = { ...page, photo: imgSrc(page.photo), buttons: page.buttons.map(b => ({ ...b, img: imgSrc(b.img) })) };
   const photo = page.photo ? `url(${JSON.stringify(page.photo)})` : '';
-  const bIcon = (b) => { const ic = SOCIAL[b.platform]; return ic && ic[0] ? `<img class="bi" src="${iconUrl(ic[0], page.icon_color)}" alt="" onerror="this.remove()">` : ''; };
+  const ist = iconStyle(page);
+  const bIcon = (b) => { const ic = SOCIAL[b.platform]; return ic && ic[0] ? `<img class="bi" src="${iconUrl(ic[0], ist !== 'white')}" alt="" onerror="this.remove()">` : ''; };
   const btn = (b) => {
     const a = `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
     if (b.img) return `<a class="btn img" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
@@ -84,17 +87,18 @@ function render(page, toks, c, tsSite, goId, lang, host) {
     const socials = page.buttons.filter(b => b.social);
     const rest = page.buttons.filter(b => !b.main && !b.social);
     const vf = '<svg class="vf" viewBox="0 0 24 24" aria-label="Verified"><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3 2.7 1.8-.9 3.1.9 3.1-2.7 1.8-1 3-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3-2.7-1.8.9-3.1-.9-3.1 2.7-1.8 1-3 3.2.2z"/><path fill="#fff" d="M10.4 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.9-4.9 1.4 1.4z"/></svg>';
-    const sub = [page.username ? '@' + esc(page.username) : '', page.online ? `<span class="dot"></span>${esc(t.online)}` : ''].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
+    const sub = [page.username ? '@' + esc(page.username) : '', page.online ? `<span class="dot"></span>${esc(t.online)}` : ''].filter(Boolean).join('<span class="sep" aria-hidden="true"></span>');
     const icon = (b) => {
       const ic = SOCIAL[b.platform] || ['', (b.platform || b.label || '?').slice(0, 2)];
-      const img = ic[0] ? `<img src="${iconUrl(ic[0], page.icon_color)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+      const img = ic[0] ? `<img src="${iconUrl(ic[0], ist === 'color')}" alt="" loading="lazy" onerror="this.remove()">` : '';
       return `<a ${attrs(b)} aria-label="${esc(b.label || b.platform)}" title="${esc(b.label || b.platform)}"><span aria-hidden="true">${esc(ic[1])}</span>${img}</a>`;
     };
     const feat = main ? (main.img
       ? `<a class="feat" ${attrs(main)}><img src="${esc(main.img)}" alt=""><span>${esc(main.label)}</span></a>`
       : `<a class="feat noimg" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
-    body = `<main><div class="col">
-<header class="hero${page.photo ? ' ph1' : ''}">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
+    const cy = Number.isInteger(page.cover_y) ? Math.max(0, Math.min(100, page.cover_y)) : 20;
+    body = `${photo ? `<div id="bg" class="blur" style="background-image:${esc(photo)}"></div>` : ''}<main><div class="col">
+<header class="hero${page.photo ? ' ph1' : ''}" style="--cy:${cy}%">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
 ${page.bio ? `<p class="bio">${esc(page.bio)}</p>` : ''}${socials.length ? `<nav class="soc" aria-label="Social">${socials.map(icon).join('')}</nav>` : ''}
 ${feat}
 ${rest.map(btn).join('\n')}

@@ -196,25 +196,32 @@ body.warm .btn{background:#2a211a;color:#f6efe6;border-color:#2a211a}body.warm .
 #tsw{display:flex;justify-content:center;margin-top:12px;min-height:0}#tsw[hidden]{display:none}
 .tip{font-size:13px;color:#b5b5ba;margin-top:12px;line-height:1.4}.err{color:#ff8a8a}
 @media (prefers-reduced-motion:no-preference){.btn{transition:transform .12s}.btn:active{transform:scale(.98)}}
-body.pf{background:#1d1d1f}body.pf main{justify-content:flex-start;padding-top:14px}
-.col{width:min(460px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
-.hero{position:relative;border-radius:26px;overflow:hidden;background:#2a2a2d}
-.hero.ph1{aspect-ratio:4/4.4}.hero img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
-.hero.ph1:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 48%,#000d 100%)}
-.hero .ht{position:relative;z-index:1;padding:22px 16px 18px}.hero.ph1 .ht{position:absolute;left:0;right:0;bottom:0}
-.hero h1{font-size:28px;margin:0;display:flex;align-items:center;justify-content:center;gap:6px}
-.vf{width:22px;height:22px;flex:none}
-.sub{font-size:14px;opacity:.9;display:flex;gap:8px;justify-content:center;align-items:center;margin-top:4px;flex-wrap:wrap}
-.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
-.pf .bio{margin:2px 4px 0}
-.soc{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.soc a{width:48px;height:48px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff24;display:flex;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
-.soc a img{width:22px;height:22px;position:absolute;inset:0;margin:auto}
-.feat{position:relative;display:block;border-radius:22px;overflow:hidden;background:#00aff0;color:#fff;text-decoration:none;min-height:64px}
-.feat img{width:100%;aspect-ratio:760/552;object-fit:cover;display:block}
-.feat span{position:absolute;left:0;right:0;bottom:0;padding:16px;font-weight:800;font-size:19px;background:linear-gradient(180deg,#0000,#000c)}
-.feat.noimg span{position:static;display:block;background:none;padding:20px 16px}
-.pf .btn{margin-top:0}
+body.pf{background:#141416}body.pf main{justify-content:flex-start;padding:16px 0 0}
+body.pf #bg{filter:blur(44px) brightness(.55) saturate(1.15);transform:scale(1.25)}
+.col{position:relative;width:min(470px,100%);display:flex;flex-direction:column;gap:14px;text-align:center;background:#232325;border-radius:30px 30px 0 0;min-height:calc(100vh - 16px);min-height:calc(100dvh - 16px);padding-bottom:calc(26px + env(safe-area-inset-bottom));overflow:hidden;box-shadow:0 0 60px #0007}
+.col>*:not(.hero){margin-left:14px;margin-right:14px}
+@media (max-width:500px){body.pf main{padding:0}.col{border-radius:0;min-height:100vh;min-height:100dvh;box-shadow:none}}
+.hero{position:relative;background:#232325}
+.hero.ph1{aspect-ratio:5/4}.hero img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% var(--cy,20%)}
+.hero.ph1:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#23232500 38%,#23232566 58%,#232325d9 82%,#232325 100%)}
+.hero .ht{position:relative;z-index:1;padding:28px 16px 4px}.hero.ph1 .ht{position:absolute;left:0;right:0;bottom:0;padding-bottom:6px}
+.hero h1{font-size:32px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.015em;display:flex;align-items:center;justify-content:center;gap:8px;text-shadow:0 2px 14px #0007}
+.vf{width:26px;height:26px;flex:none}
+.sub{font-size:15px;opacity:.95;display:flex;gap:10px;justify-content:center;align-items:center;margin-top:8px;flex-wrap:wrap;text-shadow:0 1px 8px #0008}
+.sub .sep{width:1px;height:18px;background:#ffffff73}
+.dot{width:9px;height:9px;border-radius:50%;background:#34c759;display:inline-block;margin-right:-4px}
+.pf .bio{margin-top:-4px;margin-bottom:0;opacity:.85}
+.soc{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:2px;margin-bottom:6px}
+.soc a{width:50px;height:50px;border-radius:50%;background:#ffffff26;display:flex;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
+.soc a img{width:24px;height:24px;position:absolute;inset:0;margin:auto}
+.soc a:has(img) span{display:none}
+.feat{position:relative;display:block;border-radius:22px;overflow:hidden;background:#00aff0;color:#fff;text-decoration:none;min-height:64px;box-shadow:0 6px 24px #0005}
+.feat img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:50% 30%;display:block}
+.feat span{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;font-weight:800;font-size:22px;letter-spacing:-.01em;background:linear-gradient(180deg,#0000,#0008);text-shadow:0 1px 10px #0009}
+.feat.noimg span{position:static;display:block;background:none;padding:20px 16px;text-shadow:none}
+.col .btn{width:auto;position:relative;margin-top:0;min-height:58px;padding:12px 58px;border:0;border-radius:16px;background:#18181a;font-size:17px;backdrop-filter:none;-webkit-backdrop-filter:none}
+.col .btn .bi{position:absolute;left:20px;top:0;bottom:0;margin:auto;width:28px;height:28px}
+.col .btn.img{padding:0}
 .btn .bi{width:20px;height:20px;flex:none}`;
 
 // Iconos de redes (Simple Icons). Si una imagen no carga se ve la abreviatura.
