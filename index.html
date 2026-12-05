@@ -2526,7 +2526,7 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
             h('button',{type:'button','aria-label':'Subir',disabled:i===0,onclick:()=>{p.buttons.splice(i-1,0,p.buttons.splice(i,1)[0]);draw()}},'↑'),h('button',{type:'button','aria-label':'Bajar',disabled:i===p.buttons.length-1,onclick:()=>{p.buttons.splice(i+1,0,p.buttons.splice(i,1)[0]);draw()}},'↓'),h('button',{type:'button','aria-label':'Quitar botón',onclick:()=>{p.buttons.splice(i,1);draw()}},'✕'))),
           p.buttons.length<19?h('button',{type:'button',onclick:()=>{p.buttons.push({id:'btn-'+uid(),label:'',url:'',platform:''});draw()}},'＋ Añadir botón'):null),'El icono y el texto van por separado: puedes elegir el icono de YouTube y escribir lo que quieras («Mi canal», «Vídeos nuevos»…).')]:null,
       SEC('Otros'),
-      isPage?imgF('og_image','Imagen al compartir','La que se ve al pegar el link en un DM. Usa una foto sin contenido explícito; si la dejas vacía no se muestra ninguna.'):null,
+      isPage?imgF('og_image','Imagen al compartir','La foto que sale al pegar el link en un DM, canal o chat. Si la dejas vacía se usa la foto de portada. Usa una foto sin contenido explícito.'):null,
       F('Página principal',chk('main_page','Mostrar esta página en la raíz del dominio ('+lpHost(p)+')'),null,'lp_main_page')
     ].flat(9).filter(Boolean))};
   let saving=false;

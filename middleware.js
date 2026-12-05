@@ -18,7 +18,11 @@ export default function middleware(req) {
   const p = url.pathname;
   if (p.startsWith('/api/page') || p.startsWith('/api/go') || p.startsWith('/api/img')) return; // destino interno de las reescrituras
   if (p === '/robots.txt') {
-    return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=3600' } });
+    // Los robots de vista previa (Meta, X, Telegram, WhatsApp, Discord, Slack) pueden leer la página y la foto,
+    // nunca /go/. Los buscadores y el resto, nada.
+    const prev = ['facebookexternalhit', 'Facebot', 'Twitterbot', 'TelegramBot', 'WhatsApp', 'Discordbot', 'Slackbot-LinkExpanding'];
+    const txt = prev.map(b => 'User-agent: ' + b).join('\n') + '\nAllow: /\nDisallow: /go/\n\nUser-agent: *\nDisallow: /\n';
+    return new Response(txt, { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=3600' } });
   }
   const im = p.match(/^\/i\/([A-Za-z0-9][A-Za-z0-9\/_.-]{2,200})$/);
   if (im && !im[1].includes('..')) return rewrite(req, '/api/img?p=' + encodeURIComponent(im[1]));

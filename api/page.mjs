@@ -72,6 +72,8 @@ function render(page, toks, c, tsSite, goId, lang, host) {
   const t = T[lang] || T.en;
   const direct = page.format === 'Direct (18+)';
   const warm = page.theme === 'Warm minimal';
+  // Vista previa al compartir (Instagram, WhatsApp, Telegram…): la imagen elegida o, si no hay, la portada
+  const ogRaw = direct ? null : (page.og_image || page.photo || null);
   page = { ...page, photo: imgSrc(page.photo), buttons: page.buttons.map(b => ({ ...b, img: imgSrc(b.img) })) };
   const photo = page.photo ? `url(${JSON.stringify(page.photo)})` : '';
   const ist = iconStyle(page);
@@ -128,7 +130,7 @@ ${page.buttons.map(btn).join('\n')}
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
-<title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${page.og_image && !direct ? `<meta property="og:image" content="${esc(imgSrc(page.og_image, 'https://' + host))}">` : ''}
+<title>${esc(title)}</title><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${ogRaw ? `<meta property="og:image" content="${esc(imgSrc(ogRaw, 'https://' + host))}"><meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <style>${CSS}</style></head><body${card ? ' class="pf"' : warm && !direct ? ' class="warm"' : ''}>
 ${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
