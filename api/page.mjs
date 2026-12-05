@@ -158,7 +158,7 @@ export default async function handler(req) {
 
   const c = classify(req);
   const visit = crypto.randomUUID();
-  const entry = url.searchParams.get('e') === '1' ? 'escape' : 'direct';
+  const entry = url.searchParams.get('e') === '1' ? 'escape' : !slug ? 'root' : 'direct';
   try {
     await rpc(cfg, 'lb_visit', {
       p_key: cfg.serverKey, p_page: page.id, p_visit: visit,

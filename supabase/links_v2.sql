@@ -183,7 +183,7 @@ begin
   values (p_visit, p_page, acc, left(p_meta->>'host', 120), left(p_meta->>'slug', 80), left(p_meta->>'visitor', 64),
     left(p_meta->>'app', 20), left(p_meta->>'device', 10), left(p_meta->>'country', 2),
     coalesce((p_meta->>'bot')::boolean, false),
-    case when p_meta->>'entry' = 'escape' then 'escape' else 'direct' end)
+    case when p_meta->>'entry' in ('escape', 'root') then p_meta->>'entry' else 'direct' end)
   on conflict (id) do nothing;
   return true;
 end $$;
@@ -249,11 +249,11 @@ language sql stable security definer set search_path = '' as $$
       count(distinct visitor) filter (where not is_bot and entry = 'direct') as uniques,
       count(*) filter (where not is_bot and entry = 'direct' and app is not null) as in_app_visits,
       count(*) filter (where entry = 'escape') as escapes,
-      count(*) filter (where is_bot) as bot_visits
+      count(*) filter (where is_bot and entry <> 'root') as bot_visits
     from v group by 1, 2, 3
   ), c as (
     select c.button, c.label, c.attempts, c.variant, c.visit, v.page, v.account, v.day
-    from public.funnel_clicks c join v on v.id = c.visit where not v.is_bot
+    from public.funnel_clicks c join v on v.id = c.visit where not v.is_bot and v.entry <> 'root'
   ), ct as (
     select page, account, day, count(distinct visit) as clicked_visits, count(*) as clicks,
       coalesce(sum(attempts), 0) as clicks_total,
