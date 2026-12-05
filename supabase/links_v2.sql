@@ -86,20 +86,21 @@ language sql immutable set search_path = '' as $$
   select case when p ~ '^https://[^\s/@:]+(:[0-9]+)?(/[^\s]*)?$' and char_length(p) <= 1000 then p end;
 $$;
 
--- Botones con identificador estable. 'main' es el destino principal (OnlyFans).
+-- Botones con identificador estable. 'main' es el destino principal (OnlyFans);
+-- 'buttons' son los botones grandes y 'socials' los iconos redondos de redes.
 create or replace function public.lb_buttons(d jsonb) returns jsonb
 language sql immutable set search_path = '' as $$
   select coalesce(jsonb_agg(b order by b->>'_o'), '[]'::jsonb) from (
-    select jsonb_build_object('_o', lpad('0', 4, '0'), 'id', 'main',
+    select jsonb_build_object('_o', '0000', 'id', 'main',
       'label', left(coalesce(nullif(d->>'btn_text', ''), 'OnlyFans'), 60),
-      'img', public.lb_https(d->>'btn_img'), 'adult', true, 'main', true,
+      'img', public.lb_https(d->>'btn_img'), 'adult', true, 'main', true, 'social', false,
       'url', public.lb_https(d->>'dest'), 'url_b', public.lb_https(d->>'dest_b'),
       'split', coalesce((d->>'split')::numeric, 50)) as b
     where public.lb_https(d->>'dest') is not null
     union all
     select jsonb_build_object('_o', lpad(x.ordinality::text, 4, '0'), 'id', x.value->>'id',
       'label', left(x.value->>'label', 60), 'img', public.lb_https(x.value->>'img'),
-      'adult', coalesce((x.value->>'adult')::boolean, false), 'main', false,
+      'adult', coalesce((x.value->>'adult')::boolean, false), 'main', false, 'social', false,
       'url', public.lb_https(x.value->>'url'))
     from jsonb_array_elements(case when jsonb_typeof(d->'buttons') = 'array' then d->'buttons' else '[]'::jsonb end)
       with ordinality x
@@ -108,6 +109,19 @@ language sql immutable set search_path = '' as $$
       and coalesce((x.value->>'off')::boolean, false) = false
       and x.value->>'id' ~ '^[a-zA-Z0-9_-]{1,80}$' and x.value->>'id' <> 'main'
       and nullif(x.value->>'label', '') is not null
+      and public.lb_https(x.value->>'url') is not null
+    union all
+    select jsonb_build_object('_o', '1' || lpad(x.ordinality::text, 3, '0'), 'id', x.value->>'id',
+      'label', left(coalesce(nullif(x.value->>'label', ''), x.value->>'platform', 'Link'), 40),
+      'platform', left(coalesce(x.value->>'platform', ''), 30), 'img', null,
+      'adult', coalesce((x.value->>'adult')::boolean, false), 'main', false, 'social', true,
+      'url', public.lb_https(x.value->>'url'))
+    from jsonb_array_elements(case when jsonb_typeof(d->'socials') = 'array' then d->'socials' else '[]'::jsonb end)
+      with ordinality x
+    where d->>'format' is distinct from 'Direct (18+)'
+      and x.ordinality <= 20
+      and coalesce((x.value->>'off')::boolean, false) = false
+      and x.value->>'id' ~ '^[a-zA-Z0-9_-]{1,80}$' and x.value->>'id' <> 'main'
       and public.lb_https(x.value->>'url') is not null
   ) t(b);
 $$;
@@ -126,6 +140,8 @@ begin
     'id', r.id, 'model', coalesce(r.model, d->>'model'), 'account', d->>'account_id', 'platform', d->>'platform',
     'slug', d->>'slug', 'format', coalesce(d->>'format', 'Page'),
     'name', left(coalesce(d->>'page_name', ''), 60), 'bio', left(coalesce(d->>'bio', ''), 160),
+    'username', left(regexp_replace(coalesce(d->>'username', ''), '^@+', ''), 40),
+    'verified', coalesce((d->>'verified')::boolean, false),
     'theme', d->>'theme', 'online', coalesce((d->>'online')::boolean, false),
     'photo', public.lb_https(d->>'photo'), 'og_image', public.lb_https(d->>'og_image'),
     'escape', coalesce((d->>'escape')::boolean, true),

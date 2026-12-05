@@ -178,7 +178,35 @@ body.warm .btn{background:#2a211a;color:#f6efe6;border-color:#2a211a}body.warm .
 .sheet[hidden]{display:none}.sheet .gate{margin:0 0 env(safe-area-inset-bottom)}
 #tsw{display:flex;justify-content:center;margin-top:12px;min-height:0}#tsw[hidden]{display:none}
 .tip{font-size:13px;color:#b5b5ba;margin-top:12px;line-height:1.4}.err{color:#ff8a8a}
-@media (prefers-reduced-motion:no-preference){.btn{transition:transform .12s}.btn:active{transform:scale(.98)}}`;
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .12s}.btn:active{transform:scale(.98)}}
+body.pf{background:#1d1d1f}body.pf main{justify-content:flex-start;padding-top:14px}
+.col{width:min(460px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
+.hero{position:relative;border-radius:26px;overflow:hidden;background:#2a2a2d}
+.hero.ph1{aspect-ratio:4/4.4}.hero img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.hero.ph1:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 48%,#000d 100%)}
+.hero .ht{position:relative;z-index:1;padding:22px 16px 18px}.hero.ph1 .ht{position:absolute;left:0;right:0;bottom:0}
+.hero h1{font-size:28px;margin:0;display:flex;align-items:center;justify-content:center;gap:6px}
+.vf{width:22px;height:22px;flex:none}
+.sub{font-size:14px;opacity:.9;display:flex;gap:8px;justify-content:center;align-items:center;margin-top:4px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
+.pf .bio{margin:2px 4px 0}
+.soc{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.soc a{width:48px;height:48px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff24;display:flex;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
+.soc a img{width:22px;height:22px;position:absolute;inset:0;margin:auto}
+.feat{position:relative;display:block;border-radius:22px;overflow:hidden;background:#00aff0;color:#fff;text-decoration:none;min-height:64px}
+.feat img{width:100%;aspect-ratio:760/552;object-fit:cover;display:block}
+.feat span{position:absolute;left:0;right:0;bottom:0;padding:16px;font-weight:800;font-size:19px;background:linear-gradient(180deg,#0000,#000c)}
+.feat.noimg span{position:static;display:block;background:none;padding:20px 16px}
+.pf .btn{margin-top:0}`;
+
+// Iconos de redes (Simple Icons). Si una imagen no carga se ve la abreviatura.
+export const SOCIAL = {
+  Instagram: ['instagram', 'IG'], TikTok: ['tiktok', 'TT'], X: ['x', 'X'], YouTube: ['youtube', 'YT'], Snapchat: ['snapchat', 'SC'],
+  Threads: ['threads', '@'], Facebook: ['facebook', 'f'], Telegram: ['telegram', 'TG'], Reddit: ['reddit', 'r/'], Twitch: ['twitch', 'TW'],
+  Kick: ['kick', 'K'], Discord: ['discord', 'DC'], Spotify: ['spotify', 'SP'], 'Apple Music': ['applemusic', '♪'], SoundCloud: ['soundcloud', 'SC'],
+  Pinterest: ['pinterest', 'P'], WhatsApp: ['whatsapp', 'WA'], Tumblr: ['tumblr', 't'], Bluesky: ['bluesky', 'BS'], Patreon: ['patreon', 'PT'],
+  'Amazon Wishlist': ['amazon', 'AZ'], Fansly: ['', 'FS'], Email: ['', '@'], Website: ['', 'WWW'],
+};
 
 export function notFound(status) {
   const body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>No disponible</title><style>${CSS}</style></head><body><main><div class="gate"><h2>Página no disponible</h2><p>Este enlace no existe o ya no está activo.</p></div></main></body></html>`;

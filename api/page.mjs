@@ -1,6 +1,6 @@
 // Eleve · landing pública (Social o Direct 18+), renderizada en el servidor.
 // El HTML nunca contiene los destinos: cada botón apunta a /go/<token firmado>.
-import { loadCfg, isCrmHost, rpc, signToken, classify, visitorHash, esc, htmlHeaders, CSS, notFound } from './_lb.mjs';
+import { loadCfg, isCrmHost, rpc, signToken, classify, visitorHash, esc, htmlHeaders, CSS, SOCIAL, notFound } from './_lb.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -67,8 +67,32 @@ function render(page, toks, c, cfg, goId, lang) {
     if (b.img) return `<a class="btn img" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
     return `<a class="btn${b.main ? ' main' : ''}" ${a}>${esc(b.label)}</a>`;
   };
+  const card = !direct && page.theme !== 'Dark' && page.theme !== 'Warm minimal';
+  const attrs = (b) => `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
   let body;
-  if (direct) {
+  if (card) {
+    const main = page.buttons.find(b => b.main);
+    const socials = page.buttons.filter(b => b.social);
+    const rest = page.buttons.filter(b => !b.main && !b.social);
+    const vf = '<svg class="vf" viewBox="0 0 24 24" aria-label="Verified"><path fill="#1d9bf0" d="M12 1.5l2.6 1.9 3.2-.2 1 3 2.7 1.8-.9 3.1.9 3.1-2.7 1.8-1 3-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3-2.7-1.8.9-3.1-.9-3.1 2.7-1.8 1-3 3.2.2z"/><path fill="#fff" d="M10.4 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.9-4.9 1.4 1.4z"/></svg>';
+    const sub = [page.username ? '@' + esc(page.username) : '', page.online ? `<span class="dot"></span>${esc(t.online)}` : ''].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
+    const icon = (b) => {
+      const ic = SOCIAL[b.platform] || ['', (b.platform || b.label || '?').slice(0, 2)];
+      const img = ic[0] ? `<img src="https://cdn.simpleicons.org/${ic[0]}/ffffff" alt="" loading="lazy" onerror="this.remove()">` : '';
+      return `<a ${attrs(b)} aria-label="${esc(b.label || b.platform)}" title="${esc(b.label || b.platform)}"><span aria-hidden="true">${esc(ic[1])}</span>${img}</a>`;
+    };
+    const feat = main ? (main.img
+      ? `<a class="feat" ${attrs(main)}><img src="${esc(main.img)}" alt=""><span>${esc(main.label)}</span></a>`
+      : `<a class="feat noimg" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
+    body = `<main><div class="col">
+<header class="hero${page.photo ? ' ph1' : ''}">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
+${page.bio ? `<p class="bio">${esc(page.bio)}</p>` : ''}${socials.length ? `<nav class="soc" aria-label="Social">${socials.map(icon).join('')}</nav>` : ''}
+${feat}
+${rest.map(btn).join('\n')}
+<div id="tsw" hidden><div id="ts"></div></div></div></main>
+<div class="sheet" id="age" hidden role="dialog" aria-modal="true" aria-labelledby="ageT"><div class="gate"><div class="b18">18+</div><h2 id="ageT">${esc(t.adultT)}</h2><p>${esc(t.adultP)}</p>
+<button class="btn" type="button" data-yes>${esc(t.yes)}</button><button class="btn sec" type="button" data-no>${esc(t.back)}</button></div></div>`;
+  } else if (direct) {
     const main = page.buttons.find(b => b.id === 'main');
     body = `<main><div class="gate"><div class="b18">18+</div><h2>${esc(t.adultT)}</h2><p>${esc(t.adultP)}</p>
 ${main ? `<a class="btn" href="/go/${esc(toks.main)}" data-go data-id="main" data-g="1" data-adult="0">${esc(t.yes)}</a>` : ''}
@@ -90,7 +114,7 @@ ${page.buttons.map(btn).join('\n')}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${page.og_image && !direct ? `<meta property="og:image" content="${esc(page.og_image)}">` : ''}
-<style>${CSS}</style></head><body${warm && !direct ? ' class="warm"' : ''}>
+<style>${CSS}</style></head><body${card ? ' class="pf"' : warm && !direct ? ' class="warm"' : ''}>
 ${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
 <script>${CLIENT}</script>
