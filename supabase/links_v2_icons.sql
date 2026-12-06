@@ -19,6 +19,7 @@ begin
     'icon_style', case when d->>'icon_style' in ('mix', 'color', 'white') then d->>'icon_style'
                        when coalesce((d->>'icon_color')::boolean, false) then 'color' else 'mix' end,
     'cover_y', case when coalesce(d->>'cover_y', '') ~ '^[0-9]{1,3}$' then least(100, (d->>'cover_y')::int) else 20 end,
+    'card_y', case when coalesce(d->>'card_y', '') ~ '^[0-9]{1,3}$' then least(100, (d->>'card_y')::int) else 30 end,
     'theme', d->>'theme', 'online', coalesce((d->>'online')::boolean, false),
     'photo', public.lb_img(d->>'photo'), 'og_image', public.lb_img(d->>'og_image'), 'og_auto', public.lb_img(d->>'og_auto'),
     'escape', coalesce((d->>'escape')::boolean, true),

@@ -98,7 +98,7 @@ function render(page, toks, c, tsSite, goId, lang, host) {
       return `<a ${attrs(b)} aria-label="${esc(b.label || b.platform)}" title="${esc(b.label || b.platform)}"><span aria-hidden="true">${esc(ic[1])}</span>${img}</a>`;
     };
     const feat = main ? (main.img
-      ? `<a class="feat" ${attrs(main)}><img src="${esc(main.img)}" alt=""><span>${esc(main.label)}</span></a>`
+      ? `<a class="feat" ${attrs(main)}><img src="${esc(main.img)}" alt="" style="object-position:50% ${Number.isInteger(page.card_y) ? Math.max(0, Math.min(100, page.card_y)) : 30}%"><span>${esc(main.label)}</span></a>`
       : `<a class="feat noimg" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
     const cy = Number.isInteger(page.cover_y) ? Math.max(0, Math.min(100, page.cover_y)) : 20;
     body = `${photo ? `<div id="bg" class="blur" style="background-image:${esc(photo)}"></div>` : ''}<main><div class="col">
