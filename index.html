@@ -2369,6 +2369,37 @@ const POST_OV={
   screenshot_files:C('screenshot_files','Screenshots','files',{w:170}),
   reasoning:C('reasoning','Reason of Incomplete Task','select',{o:'reasoning',w:200}),
   justification:C('justification','Extra Information','long',{w:220})};
+/* ---------- Publicar con Zernio: botón en las tareas de posting de cuentas conectadas (zernio_account_id) ---------- */
+const ZBUSY=new Set();
+const zAcc=t=>{const a=taskAccount(t);return a&&a.zernio_account_id?a:null};
+POST_OV._zpost=C('_zpost','Zernio','text',{ro:1,w:130,view:t=>zernioCell(t)});
+function zernioCell(t){const a=zAcc(t);if(!a||S.role!=='admin')return dashS();
+  if(t.post_link)return h('a',{href:t.post_link,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),ondblclick:e=>e.stopPropagation()},'✓ ver post');
+  if(ZBUSY.has(t.id))return h('span',{class:'muted'},'⏳ publicando…');
+  if(t.zernio_post_id&&/^Enviado/.test(t.zernio_note||''))return h('button',{type:'button',class:'plain',onclick:e=>{e.stopPropagation();zCheck(t.id,true)},ondblclick:e=>e.stopPropagation()},'↻ comprobar');
+  if(t.status!=='To Do'||!t.variation_ref)return dashS();
+  return h('button',{type:'button',class:'btn-acc',style:'padding:4px 10px;font-size:12px;white-space:nowrap',onclick:e=>{e.stopPropagation();zPostDlg(t)},ondblclick:e=>e.stopPropagation()},'▶ Publicar')}
+function zPostDlg(t){const a=zAcc(t),v=pvOf(t);if(!a||!v)return toast('Falta la cuenta conectada o la variación');
+  const row=(k,val)=>h('div',{style:'display:flex;gap:10px;padding:4px 0'},h('span',{class:'muted',style:'width:110px;flex:none'},k),h('b',null,val));
+  openModal(h('div',{class:'dlg',style:'width:min(440px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+    row('Cuenta',h('span',null,platIcon(a.platform),' @'+(a.zernio_username||a.name))),row('Tipo',t.trial_reels?'Trial reel':'Reel normal'),row('Variación',v.name||t.variation_id||'—'),
+    h('p',{class:'muted'},'Se publica ahora mismo en la cuenta, con el vídeo editado de la variación y el texto de "POST DESCRIPTION". Al terminar, la tarea pasa a Done con el link del post.'),
+    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'Publicar ahora')))))}
+function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
+async function zPost(id){if(ZBUSY.has(id))return;ZBUSY.add(id);rerender();let d=null,err=null;
+  try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id}});d=r.data;err=r.error}catch(e){err=e}
+  ZBUSY.delete(id);
+  if(err||!d)toast('Zernio: '+((d&&d.error)||(err&&err.message)||'sin respuesta'),8000);
+  else if(d.error)toast('Zernio: '+d.error,8000);
+  else if(d.url)zDone(id,d.url,d.post_id);
+  else if(d.ok){const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_post_id:d.post_id,zernio_note:d.note});toast('Enviado a Zernio: Instagram lo está procesando. La tarea se completará sola en cuanto salga el link.',7000);zPoll(id,0)}
+  else{const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_note:d.note});toast(d.note||'Zernio no pudo publicar',9000)}
+  rerender()}
+async function zCheck(id,manual){let d=null;try{const r=await S.sb.functions.invoke('zernio',{body:{action:'check',action_id:id}});d=r.data}catch(e){}
+  if(d&&d.url){zDone(id,d.url);return 'done'}
+  if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');if(L)put('actions',id,{...L,zernio_note:note});toast(note,9000);return 'failed'}
+  if(manual)toast('Todavía procesando ('+((d&&d.platform_status)||'sin estado')+'). Prueba en un minuto.');return 'wait'}
+function zPoll(id,n){if(n>=12)return;setTimeout(async()=>{const r=await zCheck(id,false);if(r==='wait')zPoll(id,n+1)},10000)}
 function postVarPick(td,t){if(!canEdit())return;const a=(t.account_id&&S.d.accounts.get(t.account_id))||accFind(arr(t.account)[0]);if(!a)return toast('Esta tarea no tiene cuenta');const kind=kindOf(t);
   const q=h('input',{class:'search',placeholder:'Search…','aria-label':'Buscar variación'});const box=h('div');
   const pick=vid=>{closePop();saveTask(S.d.actions.get(t.id)||t,a,kind,vid,t.due||today());rerender()};
@@ -2377,7 +2408,7 @@ function postVarPick(td,t){if(!canEdit())return;const a=(t.account_id&&S.d.accou
       L.length?'':h('div',{class:'muted',style:'padding:8px'},'No hay variaciones aprobadas disponibles para '+a.name+'.'))};
   q.addEventListener('input',draw);draw();pop(td,[q,box]);if(typeof popEl!=='undefined'&&popEl)popEl.classList.add('wide');setTimeout(()=>q.focus(),0)}
 const P_LOOK=['_acclink','_accst','_acchl','_tags','_tests','_zern','_tier','_brand'];
-const P_COLS={post:['account','_pfp','model_name','_phone','variation_id','variation','vertical','instructions','post_link','screenshot_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK],health:['account','_pfp','model_name','_phone','_shadow','account_health','account_status','reason_suspension','screenshot_files','status','reasoning','justification','assignee','due',...P_LOOK],reach:['account','_pfp','model_name','_phone','reach_day','reach_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK]};
+const P_COLS={post:['account','_pfp','model_name','_phone','variation_id','variation','_zpost','vertical','instructions','post_link','screenshot_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK],health:['account','_pfp','model_name','_phone','_shadow','account_health','account_status','reason_suspension','screenshot_files','status','reasoning','justification','assignee','due',...P_LOOK],reach:['account','_pfp','model_name','_phone','reach_day','reach_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK]};
 function postSections(tab){if(tab==='suspended')return [{id:'health',label:'Health Checking',type:'Health Check',kind:'health'}];const ig=tab==='ig',st_=ig||tab==='fb',w=ig?'Reel Posting':'Posting';const L=[];const two=(id,l,type,trial,kind)=>['Zernio','Manual'].forEach(v=>L.push({id:id+'-'+v[0].toLowerCase(),label:l+' ('+v+')',type,trial,via:v,kind}));
   two('reel',w,'Post Reel',false,'post');if(ig)two('trial','Trial Reel Posting','Post Reel',true,'post');if(st_)two('story','Stories Posting','Post Story',false,'post');
   L.push({id:'health',label:'Health Checking',type:'Health Check',kind:'health'});two('reach','Reach Updating','Reach Update',null,'reach');return L}
