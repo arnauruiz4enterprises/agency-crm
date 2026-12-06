@@ -66,6 +66,7 @@ const imgSrc = (v, abs) => (typeof v === 'string' && v.startsWith('img:') ? (abs
 const DARK_BRANDS = new Set(['x', 'tiktok', 'threads', 'applemusic']);
 const iconUrl = (slug, color) => 'https://cdn.simpleicons.org/' + slug + (color && !DARK_BRANDS.has(slug) ? '' : '/ffffff');
 // Estilo de iconos: mix = redes en blanco y botones en color (como Julia) · color · white
+const ANIMS = new Set(['pulse', 'bounce', 'pop', 'shake', 'wobble', 'glow']);
 const iconStyle = (p) => (['mix', 'color', 'white'].includes(p.icon_style) ? p.icon_style : p.icon_color ? 'color' : 'mix');
 
 function render(page, toks, c, tsSite, goId, lang, host) {
@@ -80,8 +81,9 @@ function render(page, toks, c, tsSite, goId, lang, host) {
   const bIcon = (b) => { const ic = SOCIAL[b.platform]; return ic && ic[0] ? `<img class="bi" src="${iconUrl(ic[0], ist !== 'white')}" alt="" onerror="this.remove()">` : ''; };
   const btn = (b) => {
     const a = `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
-    if (b.img) return `<a class="btn img" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
-    return `<a class="btn${b.main ? ' main' : ''}" ${a}>${bIcon(b)}${esc(b.label)}</a>`;
+    const an = ANIMS.has(b.anim) ? ' an-' + b.anim : '';
+    if (b.img) return `<a class="btn img${an}" ${a} aria-label="${esc(b.label)}"><img src="${esc(b.img)}" alt="${esc(b.label)}"></a>`;
+    return `<a class="btn${b.main ? ' main' : ''}${an}" ${a}>${bIcon(b)}${esc(b.label)}</a>`;
   };
   const card = !direct && page.theme !== 'Dark' && page.theme !== 'Warm minimal';
   const attrs = (b) => `href="/go/${esc(toks[b.id])}" data-go data-id="${esc(b.id)}" data-g="${b.main || b.adult ? 1 : 0}" data-adult="${b.adult || b.main ? 1 : 0}"`;
@@ -98,8 +100,8 @@ function render(page, toks, c, tsSite, goId, lang, host) {
       return `<a ${attrs(b)} aria-label="${esc(b.label || b.platform)}" title="${esc(b.label || b.platform)}"><span aria-hidden="true">${esc(ic[1])}</span>${img}</a>`;
     };
     const feat = main ? (main.img
-      ? `<a class="feat" ${attrs(main)}><img src="${esc(main.img)}" alt="" style="object-position:50% ${Number.isInteger(page.card_y) ? Math.max(0, Math.min(100, page.card_y)) : 30}%"><span>${esc(main.label)}</span></a>`
-      : `<a class="feat noimg" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
+      ? `<a class="feat${ANIMS.has(main.anim) ? ' an-' + main.anim : ''}" ${attrs(main)}><img src="${esc(main.img)}" alt="" style="object-position:50% ${Number.isInteger(page.card_y) ? Math.max(0, Math.min(100, page.card_y)) : 30}%"><span>${esc(main.label)}</span></a>`
+      : `<a class="feat noimg${ANIMS.has(main.anim) ? ' an-' + main.anim : ''}" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
     const cy = Number.isInteger(page.cover_y) ? Math.max(0, Math.min(100, page.cover_y)) : 20;
     body = `${photo ? `<div id="bg" class="blur" style="background-image:${esc(photo)}"></div>` : ''}<main><div class="col">
 <header class="hero${page.photo ? ' ph1' : ''}" style="--cy:${cy}%">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
@@ -130,7 +132,7 @@ ${page.buttons.map(btn).join('\n')}
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
-<title>${esc(title)}</title><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${ogRaw ? `<meta property="og:image" content="${esc(imgSrc(ogRaw, 'https://' + host))}"><meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:card" content="summary_large_image">` : ''}
+<title>${esc(title)}</title><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${ogRaw ? `<meta property="og:image" content="${esc(imgSrc(ogRaw, 'https://' + host))}">${page.og_auto && ogRaw === page.og_auto && page.og_w && page.og_h ? `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="${page.og_w}"><meta property="og:image:height" content="${page.og_h}">` : ''}<meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <style>${CSS}</style></head><body${card ? ' class="pf"' : warm && !direct ? ' class="warm"' : ''}>
 ${body}${help}
 <script type="application/json" id="lbc">${conf}</script>

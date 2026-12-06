@@ -222,6 +222,19 @@ body.pf #bg{filter:blur(44px) brightness(.55) saturate(1.15);transform:scale(1.2
 .col .btn{width:auto;position:relative;margin-top:0;min-height:58px;padding:12px 58px;border:0;border-radius:16px;background:#18181a;font-size:17px;backdrop-filter:none;-webkit-backdrop-filter:none}
 .col .btn .bi{position:absolute;left:20px;top:0;bottom:0;margin:auto;width:28px;height:28px}
 .col .btn.img{padding:0}
+.an-pulse{animation:lbPulse 1.8s ease-in-out infinite}
+.an-bounce{animation:lbBounce 2.4s ease infinite}
+.an-pop{animation:lbPop 2.6s ease infinite}
+.an-shake{animation:lbShake 3s ease infinite}
+.an-wobble{animation:lbWobble 3s ease-in-out infinite}
+.an-glow{animation:lbGlow 2s ease-in-out infinite alternate}
+@keyframes lbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes lbBounce{0%,45%,100%{transform:translateY(0)}15%{transform:translateY(-9px)}30%{transform:translateY(0)}38%{transform:translateY(-4px)}}
+@keyframes lbPop{0%,70%,100%{transform:scale(1)}80%{transform:scale(1.07)}90%{transform:scale(.98)}}
+@keyframes lbShake{0%,76%,100%{transform:translateX(0) rotate(0)}79%{transform:translateX(-5px) rotate(-1.5deg)}83%{transform:translateX(5px) rotate(1.5deg)}87%{transform:translateX(-4px) rotate(-1deg)}91%{transform:translateX(3px) rotate(1deg)}95%{transform:translateX(0) rotate(0)}}
+@keyframes lbWobble{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(-2.5deg)}76%{transform:rotate(2deg)}84%{transform:rotate(-1.2deg)}92%{transform:rotate(.6deg)}}
+@keyframes lbGlow{from{box-shadow:0 0 0 0 #00aff000}to{box-shadow:0 0 22px 3px #00aff0aa}}
+@media (prefers-reduced-motion:reduce){[class*="an-"]{animation:none!important}}
 .btn .bi{width:20px;height:20px;flex:none}`;
 
 // Iconos de redes (Simple Icons). Si una imagen no carga se ve la abreviatura.
