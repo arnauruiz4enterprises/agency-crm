@@ -2389,26 +2389,51 @@ const POST_OV={
 const ZBUSY=new Set();
 const zAcc=t=>{const a=taskAccount(t);return a&&a.zernio_account_id?a:null};
 POST_OV._zpost=C('_zpost','Zernio','text',{ro:1,w:130,view:t=>zernioCell(t)});
-function zernioCell(t){const a=zAcc(t);if(!a||S.role!=='admin')return dashS();
-  if(t.post_link)return h('a',{href:t.post_link,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),ondblclick:e=>e.stopPropagation()},'✓ ver post');
-  if(ZBUSY.has(t.id))return h('span',{class:'muted'},'⏳ publicando…');
-  if(t.zernio_post_id&&/^Enviado/.test(t.zernio_note||''))return h('button',{type:'button',class:'plain',onclick:e=>{e.stopPropagation();zCheck(t.id,true)},ondblclick:e=>e.stopPropagation()},'↻ comprobar');
+function zernioCell(t){const a=zAcc(t);if(!a||S.role!=='admin')return dashS();const stop=e=>e.stopPropagation();
+  if(t.post_link)return h('a',{href:t.post_link,target:'_blank',rel:'noopener',onclick:stop,ondblclick:stop},'✓ ver post');
+  if(ZBUSY.has(t.id))return h('span',{class:'muted'},'⏳ enviando…');
+  if(t.zernio_post_id&&t.zernio_at){const due=t.zernio_at<=Date.now();return h('span',{style:'display:inline-flex;gap:6px;align-items:center;white-space:nowrap',title:t.zernio_note||''},h('span',null,'🕒 '+zFmt(t)),due?h('button',{type:'button',class:'plain',title:'Comprobar si ya se publicó',onclick:e=>{stop(e);zCheck(t.id,true)},ondblclick:stop},'↻'):null)}
+  if(t.zernio_post_id&&/^Enviado/.test(t.zernio_note||''))return h('button',{type:'button',class:'plain',onclick:e=>{stop(e);zCheck(t.id,true)},ondblclick:stop},'↻ comprobar');
   if(t.status!=='To Do'||!t.variation_ref)return dashS();
-  return h('button',{type:'button',class:'btn-acc',style:'padding:4px 10px;font-size:12px;white-space:nowrap',onclick:e=>{e.stopPropagation();zPostDlg(t)},ondblclick:e=>e.stopPropagation()},'▶ Publicar')}
+  return h('button',{type:'button',class:'btn-acc',style:'padding:4px 10px;font-size:12px;white-space:nowrap',onclick:e=>{stop(e);zPostDlg(t)},ondblclick:stop},'▶ Publicar')}
+/* hora local de una zona (YYYY-MM-DDTHH:mm) → instante UTC en ms */
+function zUtc(local,tz){const [d,tm]=String(local).split('T');const [Y,M,D]=d.split('-').map(Number);const [hh,mm]=String(tm||'0:0').split(':').map(Number);const g=Date.UTC(Y,M-1,D,hh,mm);
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));
+  const asTz=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);return g-(asTz-g)}
+const ZTZ={'Europe/Madrid':'España','America/Argentina/Buenos_Aires':'Argentina'};
+function zFmt(t){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(t.zernio_local||'');return m?m[3]+'/'+m[2]+' '+m[4]+(t.zernio_tz&&ZTZ[t.zernio_tz]?' ('+ZTZ[t.zernio_tz]+')':''):'programado'}
 function zPostDlg(t){const a=zAcc(t),v=pvOf(t);if(!a||!v)return toast('Falta la cuenta conectada o la variación');
   const row=(k,val)=>h('div',{style:'display:flex;gap:10px;padding:4px 0'},h('span',{class:'muted',style:'width:110px;flex:none'},k),h('b',null,val));
-  openModal(h('div',{class:'dlg',style:'width:min(440px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+  const pdOf=x=>postDescOf(POST_OV.instructions.calc(x));const pd=pdOf(t);
+  /* para programar: todas las tareas pendientes de esta cuenta con vídeo asignado para ese mismo día (la elegida primero) */
+  const same=rows('actions').filter(x=>x.account_id===a.id&&x.due===t.due&&x.status==='To Do'&&x.variation_ref&&!x.zernio_post_id&&!x.post_link&&POST_TYPES.includes(x.action_type)).sort((x,y)=>x.id===t.id?-1:y.id===t.id?1:String(x.id).localeCompare(String(y.id)));
+  if(!same.some(x=>x.id===t.id))same.unshift(t);
+  const DEF=['11:00','15:00','19:00','21:00','13:00','17:00','23:00','09:00'];const day=t.due&&t.due>=today()?t.due:today();
+  const tzSel=h('select',{'aria-label':'Zona horaria'},Object.entries(ZTZ).map(([k,l])=>h('option',{value:k},'Hora de '+l)));
+  const items=same.map((x,i)=>{const vv=pvOf(x);const p=pdOf(x);const ck=h('input',{type:'checkbox',checked:true,'aria-label':'Programar '+((vv&&vv.name)||x.variation_id||'vídeo')});const dt=h('input',{type:'datetime-local',value:day+'T'+DEF[i%DEF.length],'aria-label':'Hora',style:'font-size:12px'});
+    return {x,ck,dt,el:h('label',{style:'display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)'},ck,h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},(x.trial_reels?'Trial · ':'')+((vv&&vv.name)||x.variation_id||'—')),h('div',{style:'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(p?'color:var(--text2)':'color:var(--danger)')},p?'📝 '+p.split('\n')[0]:'⚠️ Sin POST DESCRIPTION')),dt)}});
+  const err=h('div',{role:'alert',style:'color:var(--danger);font-size:13px;min-height:1.2em;margin-top:6px'});
+  const sbtn=h('button',{type:'button',class:'btn-acc'},'Programar '+items.length);const upd=()=>{const n=items.filter(o=>o.ck.checked).length;sbtn.textContent=n?'Programar '+n:'Programar';sbtn.disabled=!n};items.forEach(o=>o.ck.addEventListener('change',upd));
+  sbtn.onclick=async()=>{err.textContent='';const tz=tzSel.value;const sel=items.filter(o=>o.ck.checked);if(!sel.length)return;
+    for(const o of sel){if(!o.dt.value){err.textContent='Falta la hora de algún vídeo.';o.dt.focus();return}const at=zUtc(o.dt.value,tz);if(at<Date.now()+5*60000){err.textContent='Cada hora tiene que ser al menos 5 minutos en el futuro.';o.dt.focus();return}if(at>Date.now()+13*864e5){err.textContent='Como mucho 13 días vista.';o.dt.focus();return}}
+    closeModal();for(const o of sel)await zPost(o.x.id,{scheduled_for:o.dt.value.slice(0,16),timezone:tz})};
+  openModal(h('div',{class:'dlg',style:'width:min(560px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     row('Cuenta',h('span',null,platIcon(a.platform),' @'+(a.zernio_username||a.name))),row('Tipo',t.trial_reels?'Trial reel':'Reel normal'),row('Variación',v.name||t.variation_id||'—'),
-    (()=>{const pd=postDescOf(POST_OV.instructions.calc(t));return row('Descripción',pd?h('span',{style:'white-space:pre-wrap;font-weight:400'},pd.length>220?pd.slice(0,220)+'…':pd):h('span',{style:'color:var(--danger)'},'⚠️ Sin POST DESCRIPTION'))})(),
-    h('p',{class:'muted'},'Se publica ahora mismo en la cuenta, con el vídeo editado de la variación y el texto de "POST DESCRIPTION". Al terminar, la tarea pasa a Done con el link del post.'),
-    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'Publicar ahora')))))}
+    row('Descripción',pd?h('span',{style:'white-space:pre-wrap;font-weight:400'},pd.length>220?pd.slice(0,220)+'…':pd):h('span',{style:'color:var(--danger)'},'⚠️ Sin POST DESCRIPTION')),
+    h('div',{class:'acts',style:'margin-top:8px'},h('span',{class:'muted',style:'font-size:12px'},'Sale ya en la cuenta y la tarea pasa a Done con el link.'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'Publicar esta ahora')),
+    h('h3',{style:'margin:18px 0 4px'},'O programar'),
+    h('div',{class:'muted',style:'font-size:12px;margin-bottom:6px'},'Vídeos pendientes de esta cuenta para '+(t.due||'hoy')+' con variación asignada. Elige la hora de cada uno: Zernio los publica solo y el CRM los pasa a Done con el link cuando salen.'),
+    h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'},h('span',{class:'muted',style:'font-size:12px'},'Zona horaria'),tzSel),
+    h('div',null,items.map(o=>o.el)),err,
+    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),sbtn))))}
 function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
-async function zPost(id){if(ZBUSY.has(id))return;ZBUSY.add(id);rerender();let d=null,err=null;
-  try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id}});d=r.data;err=r.error}catch(e){err=e}
+async function zPost(id,sched){if(ZBUSY.has(id))return;ZBUSY.add(id);rerender();let d=null,err=null;
+  try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
   ZBUSY.delete(id);
   if(err||!d)toast('Zernio: '+((d&&d.error)||(err&&err.message)||'sin respuesta'),8000);
   else if(d.error)toast('Zernio: '+d.error,8000);
   else if(d.url)zDone(id,d.url,d.post_id);
+  else if(d.ok&&sched){const L=S.d.actions.get(id);if(L)put('actions',id,{...L,status:'Scheduled',zernio_post_id:d.post_id,zernio_note:d.note,zernio_local:sched.scheduled_for,zernio_tz:sched.timezone,zernio_at:zUtc(sched.scheduled_for,sched.timezone)});toast('🕒 Programado con Zernio · '+sched.scheduled_for.replace('T',' '),5000)}
   else if(d.ok){const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_post_id:d.post_id,zernio_note:d.note});toast('Enviado a Zernio: Instagram lo está procesando. La tarea se completará sola en cuanto salga el link.',7000);zPoll(id,0)}
   else{const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_note:d.note});toast(d.note||'Zernio no pudo publicar',9000)}
   rerender()}
@@ -2416,6 +2441,9 @@ async function zCheck(id,manual){let d=null;try{const r=await S.sb.functions.inv
   if(d&&d.url){zDone(id,d.url);return 'done'}
   if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');if(L)put('actions',id,{...L,zernio_note:note});toast(note,9000);return 'failed'}
   if(manual)toast('Todavía procesando ('+((d&&d.platform_status)||'sin estado')+'). Prueba en un minuto.');return 'wait'}
+/* programados: cuando pasa su hora, el CRM abierto (admin) comprueba en Zernio y los pasa a Done con el link */
+let zAuto=false;async function zAutoCheck(){if(zAuto||!S.sb||S.role!=='admin'||!S.loaded)return;zAuto=true;try{const L=rows('actions').filter(t=>t.status==='Scheduled'&&t.zernio_post_id&&!t.post_link&&t.zernio_at&&t.zernio_at+60000<Date.now()).slice(0,8);for(const t of L)await zCheck(t.id,false)}catch(e){}finally{zAuto=false}}
+setInterval(zAutoCheck,4*60000);setTimeout(zAutoCheck,30000);
 function zPoll(id,n){if(n>=12)return;setTimeout(async()=>{const r=await zCheck(id,false);if(r==='wait')zPoll(id,n+1)},10000)}
 function postVarPick(td,t){if(!canEdit())return;const a=(t.account_id&&S.d.accounts.get(t.account_id))||accFind(arr(t.account)[0]);if(!a)return toast('Esta tarea no tiene cuenta');const kind=kindOf(t);
   const q=h('input',{class:'search',placeholder:'Search…','aria-label':'Buscar variación'});const box=h('div');
