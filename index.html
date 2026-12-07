@@ -2380,7 +2380,7 @@ const POST_OV={
   variation_id:C('variation_id','Variation ID','text',{w:220,pick:(td,t)=>postVarPick(td,t),view:t=>t.variation_id?h('span',{class:'chip g',title:'Doble clic para cambiar'},t.variation_id):h('span',{class:'muted',title:'Doble clic para elegir variación'},'— ✎')}),
   variation:C('variation','Variation','text',{ro:1,w:90,view:t=>{const v=pvOf(t);return v&&varHas(v)?h('button',{type:'button',class:'plain vprev'+(vOff(v)?' off':''),onclick:e=>{e.stopPropagation();playVar(v)},ondblclick:e=>e.stopPropagation(),'aria-label':'Ver vídeo'},thumb(v)):dashS()}}),
   vertical:C('vertical','Vertical','select',{o:'vertical',ro:1,w:130,calc:t=>{const v=pvOf(t);return (v&&v.vertical)||t.vertical||null}}),
-  instructions:C('instructions','Instructions','long',{ro:1,w:260,calc:t=>{const v=pvOf(t);const c=v&&srcOf(v);return t.instructions||(c&&c.instructions)||(v&&v.instructions)||null/* manda la tarea de contenido: la copia de la variación puede estar desfasada */}}),
+  instructions:C('instructions','Instructions','long',{ro:1,w:260,calc:t=>{const v=pvOf(t);const c=v&&srcOf(v);return (c&&c.instructions)||t.instructions||(v&&v.instructions)||null/* manda la tarea de contenido: las copias de la tarea de posting y de la variación pueden estar desfasadas */}}),
   post_link:C('post_link','IG Link','url',{w:200}),
   screenshot_files:C('screenshot_files','Screenshots','files',{w:170}),
   reasoning:C('reasoning','Reason of Incomplete Task','select',{o:'reasoning',w:200}),
@@ -2402,33 +2402,53 @@ function zUtc(local,tz){const [d,tm]=String(local).split('T');const [Y,M,D]=d.sp
   const asTz=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);return g-(asTz-g)}
 const ZTZ={'Europe/Madrid':'España','America/Argentina/Buenos_Aires':'Argentina'};
 function zFmt(t){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(t.zernio_local||'');return m?m[3]+'/'+m[2]+' '+m[4]+(t.zernio_tz&&ZTZ[t.zernio_tz]?' ('+ZTZ[t.zernio_tz]+')':''):'programado'}
+const zEsNow=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
+const zFmtTz=(ms,tz)=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute};
+/* horas propuestas (hora de España): en el día de cada tarea, primero 11, 15, 19, 21, 13, 17 y 23 h; si ya han pasado, horas en punto libres de ese día; si no queda hueco, el día siguiente */
+function zSlots(days){const DEF=['11:00','15:00','19:00','21:00','13:00','17:00','23:00'];const ok=c=>zUtc(c,'Europe/Madrid')>=Date.now()+20*60000;
+  const need={};days.forEach(d=>need[d]=(need[d]||0)+1);const nextDay=d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10)};
+  const taken=new Set();const pick=(d,n)=>{const got=[];for(const t of DEF){if(got.length>=n)break;const c=d+'T'+t;if(ok(c)&&!taken.has(c))got.push(c)}
+    for(let hh=9;hh<=23&&got.length<n;hh++){const c=d+'T'+String(hh).padStart(2,'0')+':00';if(ok(c)&&!taken.has(c)&&!got.includes(c))got.push(c)}got.forEach(c=>taken.add(c));return got};
+  const out={};Object.keys(need).sort().forEach(d=>{let n=need[d],dd=d,res=[],g=0;while(n>0&&g++<14){const x=pick(dd,n);res.push(...x);n-=x.length;dd=nextDay(dd)}out[d]=res.sort()});
+  const idx={};return days.map(d=>{const i=idx[d]||0;idx[d]=i+1;return out[d][i]})}
+const zTzSel=()=>h('select',{'aria-label':'Zona horaria'},Object.entries(ZTZ).map(([k,l])=>h('option',{value:k},'Hora de '+l)));
+function zWhenErr(d,tm,tz){if(!d||!tm)return 'Falta el día o la hora.';const at=zUtc(d+'T'+tm,tz);if(at<Date.now()+5*60000)return 'Esa hora ya ha pasado o está a menos de 5 minutos.';if(at>Date.now()+13*864e5)return 'Como mucho 13 días vista.';return ''}
+const zEligible=x=>zAcc(x)&&x.status==='To Do'&&x.variation_ref&&!x.zernio_post_id&&!x.post_link&&POST_TYPES.includes(x.action_type);
+const zPdLine=x=>{const p=postDescOf(POST_OV.instructions.calc(x));return h('div',{style:'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(p?'color:var(--text2)':'color:var(--danger)')},p?'📝 '+p.split('\n')[0]:'⚠️ Sin POST DESCRIPTION')};
+/* una tarea: publicarla ya o programarla (día y hora) */
 function zPostDlg(t){const a=zAcc(t),v=pvOf(t);if(!a||!v)return toast('Falta la cuenta conectada o la variación');
   const row=(k,val)=>h('div',{style:'display:flex;gap:10px;padding:4px 0'},h('span',{class:'muted',style:'width:110px;flex:none'},k),h('b',null,val));
-  const pdOf=x=>postDescOf(POST_OV.instructions.calc(x));const pd=pdOf(t);
-  /* para programar: todas las tareas pendientes de esta cuenta con vídeo asignado para ese mismo día (la elegida primero) */
-  const same=rows('actions').filter(x=>x.account_id===a.id&&x.due===t.due&&x.status==='To Do'&&x.variation_ref&&!x.zernio_post_id&&!x.post_link&&POST_TYPES.includes(x.action_type)).sort((x,y)=>x.id===t.id?-1:y.id===t.id?1:String(x.id).localeCompare(String(y.id)));
-  if(!same.some(x=>x.id===t.id))same.unshift(t);
-  const DEF=['11:00','15:00','19:00','21:00','13:00','17:00','23:00','09:00'];const day=t.due&&t.due>=today()?t.due:today();
-  /* horas propuestas: 11/15/19/21h de España; las que ya han pasado se cambian por las próximas horas libres (cada 2 h) */
-  const fmtTz=(ms,tz)=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute};
-  let nxt=Math.ceil((Date.now()+30*60000)/3600000)*3600000;const defAt=i=>{const c=day+'T'+DEF[i%DEF.length];if(zUtc(c,'Europe/Madrid')>=Date.now()+20*60000)return c;const r=fmtTz(nxt,'Europe/Madrid');nxt+=2*3600000;return r};
-  const tzSel=h('select',{'aria-label':'Zona horaria'},Object.entries(ZTZ).map(([k,l])=>h('option',{value:k},'Hora de '+l)));
-  const items=same.map((x,i)=>{const vv=pvOf(x);const p=pdOf(x);const ck=h('input',{type:'checkbox',checked:true,'aria-label':'Programar '+((vv&&vv.name)||x.variation_id||'vídeo')});const dt=h('input',{type:'datetime-local',value:defAt(i),'aria-label':'Hora',style:'font-size:12px'});
-    return {x,ck,dt,el:h('label',{style:'display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)'},ck,h('div',{style:'flex:1;min-width:0'},h('div',{style:'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},(x.trial_reels?'Trial · ':'')+((vv&&vv.name)||x.variation_id||'—')),h('div',{style:'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(p?'color:var(--text2)':'color:var(--danger)')},p?'📝 '+p.split('\n')[0]:'⚠️ Sin POST DESCRIPTION')),dt)}});
+  const pd=postDescOf(POST_OV.instructions.calc(t));const sl=zSlots([t.due&&t.due>zEsNow()?t.due:zEsNow()])[0];
+  const dIn=h('input',{type:'date',value:sl.slice(0,10),'aria-label':'Día'}),tIn=h('input',{type:'time',value:sl.slice(11,16),'aria-label':'Hora'}),tz=zTzSel();
   const err=h('div',{role:'alert',style:'color:var(--danger);font-size:13px;min-height:1.2em;margin-top:6px'});
-  const sbtn=h('button',{type:'button',class:'btn-acc'},'Programar '+items.length);const upd=()=>{const n=items.filter(o=>o.ck.checked).length;sbtn.textContent=n?'Programar '+n:'Programar';sbtn.disabled=!n};items.forEach(o=>o.ck.addEventListener('change',upd));
-  sbtn.onclick=async()=>{err.textContent='';const tz=tzSel.value;const sel=items.filter(o=>o.ck.checked);if(!sel.length)return;
-    for(const o of sel){if(!o.dt.value){err.textContent='Falta la hora de algún vídeo.';o.dt.focus();return}const at=zUtc(o.dt.value,tz);if(at<Date.now()+5*60000){err.textContent='Cada hora tiene que ser al menos 5 minutos en el futuro.';o.dt.focus();return}if(at>Date.now()+13*864e5){err.textContent='Como mucho 13 días vista.';o.dt.focus();return}}
-    closeModal();for(const o of sel)await zPost(o.x.id,{scheduled_for:o.dt.value.slice(0,16),timezone:tz})};
-  openModal(h('div',{class:'dlg',style:'width:min(560px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+  openModal(h('div',{class:'dlg',style:'width:min(480px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     row('Cuenta',h('span',null,platIcon(a.platform),' @'+(a.zernio_username||a.name))),row('Tipo',t.trial_reels?'Trial reel':'Reel normal'),row('Variación',v.name||t.variation_id||'—'),
     row('Descripción',pd?h('span',{style:'white-space:pre-wrap;font-weight:400'},pd.length>220?pd.slice(0,220)+'…':pd):h('span',{style:'color:var(--danger)'},'⚠️ Sin POST DESCRIPTION')),
-    h('div',{class:'acts',style:'margin-top:8px'},h('span',{class:'muted',style:'font-size:12px'},'Sale ya en la cuenta y la tarea pasa a Done con el link.'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'Publicar esta ahora')),
-    h('h3',{style:'margin:18px 0 4px'},'O programar'),
-    h('div',{class:'muted',style:'font-size:12px;margin-bottom:6px'},'Vídeos pendientes de esta cuenta para '+(t.due||'hoy')+' con variación asignada. Elige la hora de cada uno: Zernio los publica solo y el CRM los pasa a Done con el link cuando salen.'),
-    h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'},h('span',{class:'muted',style:'font-size:12px'},'Zona horaria'),tzSel),
-    h('div',null,items.map(o=>o.el)),err,
-    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),sbtn))))}
+    h('div',{style:'border-top:1px solid var(--line);margin-top:12px;padding-top:12px'},h('b',null,'Publicar ahora'),h('div',{class:'muted',style:'font-size:12px;margin:2px 0 8px'},'Sale ya en la cuenta y la tarea pasa a Done con el link.'),
+      h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'▶ Publicar ahora')),
+    h('div',{style:'border-top:1px solid var(--line);margin-top:12px;padding-top:12px'},h('b',null,'O programar'),h('div',{class:'muted',style:'font-size:12px;margin:2px 0 8px'},'Zernio lo publica solo a esa hora y la tarea pasa a Done con el link.'),
+      h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;align-items:center'},dIn,tIn,tz,h('button',{type:'button',onclick:()=>{const e=zWhenErr(dIn.value,tIn.value,tz.value);if(e){err.textContent=e;return}closeModal();zPost(t.id,{scheduled_for:dIn.value+'T'+tIn.value,timezone:tz.value})}},'🕒 Programar')),err),
+    h('div',{class:'acts'},h('span'),h('button',{type:'button',onclick:closeModal},'Cancelar'))))}
+/* botón de la sección: todas las tareas pendientes con vídeo → elegir cuál sale ahora y a qué día y hora se programan las demás */
+function zBulkDlg(list){const L=list.filter(zEligible).sort((x,y)=>String(x.due||'').localeCompare(String(y.due||''))||String(x.account_id).localeCompare(String(y.account_id))||String(x.id).localeCompare(String(y.id)));
+  if(!L.length)return toast('No hay tareas pendientes con variación asignada en esta sección.',5000);
+  const T=zEsNow();const sl=zSlots(L.map(x=>x.due&&x.due>T?x.due:T));let first=true;const tz=zTzSel();
+  const items=L.map((x,i)=>{const a=zAcc(x),vv=pvOf(x);const mode=h('select',{'aria-label':'Qué hacer'},[['now','Publicar ahora'],['sched','Programar'],['skip','No publicar']].map(([k,l])=>h('option',{value:k},l)));
+    mode.value=first&&(!x.due||x.due<=T)?'now':'sched';if(mode.value==='now')first=false;
+    const dIn=h('input',{type:'date',value:sl[i].slice(0,10),'aria-label':'Día'}),tIn=h('input',{type:'time',value:sl[i].slice(11,16),'aria-label':'Hora'});
+    const sync=()=>{const on=mode.value==='sched';dIn.disabled=tIn.disabled=!on;dIn.style.opacity=tIn.style.opacity=on?'1':'.35'};mode.addEventListener('change',()=>{sync();upd()});sync();
+    return {x,mode,dIn,tIn,el:h('div',{style:'display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)'},
+      h('div',{style:'min-width:0'},h('div',{style:'font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'},platIcon(a.platform),' @'+(a.zernio_username||a.name)+' · '+(x.trial_reels?'Trial · ':'')+((vv&&vv.name)||x.variation_id||'—')),h('div',{class:'muted',style:'font-size:12px'},'Due '+(x.due||'—')),zPdLine(x)),
+      h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end'},mode,dIn,tIn))}});
+  const err=h('div',{role:'alert',style:'color:var(--danger);font-size:13px;min-height:1.2em;margin-top:6px'});
+  const go=h('button',{type:'button',class:'btn-acc'});const upd=()=>{const n=items.filter(o=>o.mode.value==='now').length,m=items.filter(o=>o.mode.value==='sched').length;go.textContent='Confirmar'+(n||m?' ('+[n?n+' ahora':'',m?m+' programada'+(m===1?'':'s'):''].filter(Boolean).join(' + ')+')':'');go.disabled=!(n||m)};upd();
+  go.onclick=async()=>{err.textContent='';for(const o of items){if(o.mode.value!=='sched')continue;const e=zWhenErr(o.dIn.value,o.tIn.value,tz.value);if(e){err.textContent=((pvOf(o.x)||{}).name||'Una tarea')+': '+e;o.tIn.focus();return}}
+    const run=items.filter(o=>o.mode.value!=='skip');closeModal();for(const o of run)await(o.mode.value==='now'?zPost(o.x.id):zPost(o.x.id,{scheduled_for:o.dIn.value+'T'+o.tIn.value,timezone:tz.value}))};
+  openModal(h('div',{class:'dlg',style:'width:min(760px,100%)'},h('h2',null,'Publicar / programar todas con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+    h('div',{class:'muted',style:'font-size:13px;margin-bottom:8px'},'Tareas pendientes de esta sección con vídeo asignado. Para cada una elige: publicar ahora, programar (día y hora) o no publicar. Las programadas las publica Zernio solo y pasan a Done con el link.'),
+    h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'},h('span',{class:'muted',style:'font-size:12px'},'Las horas están en'),tz),
+    h('div',{style:'max-height:55vh;overflow:auto'},items.map(o=>o.el)),err,
+    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),go))))}
 function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
 async function zPost(id,sched){if(ZBUSY.has(id))return;ZBUSY.add(id);rerender();let d=null,err=null;
   try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
@@ -2487,7 +2507,7 @@ function postingView(node,root){const plats=PPLAT[node.id];const secs=postSectio
       h('button',{type:'button',class:'fbtn',onclick:e=>pop(e.currentTarget,[[1,'1d'],[2,'2d'],[7,'7d'],[14,'14d'],[30,'30d'],[0,'Todas las fechas']].map(([n,l])=>h('div',{class:'opt',onclick:()=>{F.days=n;closePop();rerender()}},(F.days===n?'● ':'○ ')+l)))},h('b',null,'Due Date'),h('span',{class:'op'},F.days?'is within the past':'is'),h('b',null,F.days?F.days+'d':'any'),'▾'),
       multi('Assignee','has any of','assignee',[...new Set([...peopleNames(),...rows('actions').flatMap(t=>arr(t.assignee))])].map(x=>[x,x]))));
   root.append(bar);requestAnimationFrame(()=>{const v=$('#view');if(v&&bar.isConnected)v.style.setProperty('--tbh',bar.offsetHeight+'px')});
-  secs.forEach(sc=>{const list=all.filter(t=>inSec(t,sc));const ids=new Set(list.map(t=>t.id));const el=h('section',{class:'psec',id:'ps-'+sc.id},h('h2',null,sc.label,h('small',null,list.length+' record'+(list.length===1?'':'s'))));root.append(el);
+  secs.forEach(sc=>{const list=all.filter(t=>inSec(t,sc));const ids=new Set(list.map(t=>t.id));const el=h('section',{class:'psec',id:'ps-'+sc.id},h('h2',null,sc.label,h('small',null,list.length+' record'+(list.length===1?'':'s')),sc.via==='Zernio'&&sc.kind==='post'&&S.role==='admin'?h('button',{type:'button',class:'btn-acc',style:'margin-left:12px;padding:4px 12px;font-size:12px;vertical-align:middle',onclick:()=>zBulkDlg(list)},'▶ Publicar / programar todas'):null));root.append(el);
     const by=Object.fromEntries([...actionsCols,...P_EXTRA].map(c=>[c.k,c]));Object.assign(by,POST_OV);
     let ck=P_COLS[sc.kind];if(sc.kind==='health'&&!plats.includes('Twitter'))ck=ck.filter(k=>k!=='_shadow');if(node.id==='suspended')ck=[...ck.slice(0,1),'_plat',...ck.slice(1)];
     listView({col:'actions',noun:'content',primary:'name',global:true,cols:ck.map(k=>by[k]),scope:t=>ids.has(t.id),filters:[],group:['due','model_name'],noStick:true,noFilter:true,onNew:p=>postNewDlg(sc,plats,p)},'posting/'+node.id+'/'+sc.id,el)})}
