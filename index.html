@@ -2380,7 +2380,7 @@ const POST_OV={
   variation_id:C('variation_id','Variation ID','text',{w:220,pick:(td,t)=>postVarPick(td,t),view:t=>t.variation_id?h('span',{class:'chip g',title:'Doble clic para cambiar'},t.variation_id):h('span',{class:'muted',title:'Doble clic para elegir variación'},'— ✎')}),
   variation:C('variation','Variation','text',{ro:1,w:90,view:t=>{const v=pvOf(t);return v&&varHas(v)?h('button',{type:'button',class:'plain vprev'+(vOff(v)?' off':''),onclick:e=>{e.stopPropagation();playVar(v)},ondblclick:e=>e.stopPropagation(),'aria-label':'Ver vídeo'},thumb(v)):dashS()}}),
   vertical:C('vertical','Vertical','select',{o:'vertical',ro:1,w:130,calc:t=>{const v=pvOf(t);return (v&&v.vertical)||t.vertical||null}}),
-  instructions:C('instructions','Instructions','long',{ro:1,w:260,calc:t=>{const v=pvOf(t);const c=v&&srcOf(v);return t.instructions||(v&&v.instructions)||(c&&c.instructions)||null}}),
+  instructions:C('instructions','Instructions','long',{ro:1,w:260,calc:t=>{const v=pvOf(t);const c=v&&srcOf(v);return t.instructions||(c&&c.instructions)||(v&&v.instructions)||null/* manda la tarea de contenido: la copia de la variación puede estar desfasada */}}),
   post_link:C('post_link','IG Link','url',{w:200}),
   screenshot_files:C('screenshot_files','Screenshots','files',{w:170}),
   reasoning:C('reasoning','Reason of Incomplete Task','select',{o:'reasoning',w:200}),
