@@ -2443,23 +2443,29 @@ function zBulkDlg(list){const L=list.filter(zEligible).sort((x,y)=>String(x.due|
   const err=h('div',{role:'alert',style:'color:var(--danger);font-size:13px;min-height:1.2em;margin-top:6px'});
   const go=h('button',{type:'button',class:'btn-acc'});const upd=()=>{const n=items.filter(o=>o.mode.value==='now').length,m=items.filter(o=>o.mode.value==='sched').length;go.textContent='Confirmar'+(n||m?' ('+[n?n+' ahora':'',m?m+' programada'+(m===1?'':'s'):''].filter(Boolean).join(' + ')+')':'');go.disabled=!(n||m)};upd();
   go.onclick=async()=>{err.textContent='';for(const o of items){if(o.mode.value!=='sched')continue;const e=zWhenErr(o.dIn.value,o.tIn.value,tz.value);if(e){err.textContent=((pvOf(o.x)||{}).name||'Una tarea')+': '+e;o.tIn.focus();return}}
-    const run=items.filter(o=>o.mode.value!=='skip');closeModal();for(const o of run)await(o.mode.value==='now'?zPost(o.x.id):zPost(o.x.id,{scheduled_for:o.dIn.value+'T'+o.tIn.value,timezone:tz.value}))};
+    const run=items.filter(o=>o.mode.value!=='skip');closeModal();toast('Enviando '+run.length+' a Zernio…',4000);const out=[];
+    for(const o of run){const r=await(o.mode.value==='now'?zPost(o.x.id,null,true):zPost(o.x.id,{scheduled_for:o.dIn.value+'T'+o.tIn.value,timezone:tz.value},true));out.push({o,r:r||{ok:false,msg:'sin respuesta'}})}
+    /* resumen final: qué ha salido bien y qué no (y por qué) */
+    const bad=out.filter(x=>!x.r.ok);const nm=x=>{const a=zAcc(x.o.x)||{};return '@'+(a.zernio_username||a.name||'')+' · '+((pvOf(x.o.x)||{}).name||x.o.x.variation_id||x.o.x.id)};
+    openModal(h('div',{class:'dlg',style:'width:min(640px,100%)'},h('h2',null,bad.length?'⚠️ '+bad.length+' de '+out.length+' no se han enviado':'✅ Todas enviadas a Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+      out.map(x=>h('div',{style:'padding:6px 0;border-top:1px solid var(--line)'},h('div',{style:'font-weight:600;font-size:13px'},(x.r.ok?'✅ ':'❌ ')+nm(x)),h('div',{style:'font-size:12px;'+(x.r.ok?'color:var(--text2)':'color:var(--danger)')},x.r.msg))),
+      h('div',{class:'acts'},h('span'),h('button',{type:'button',class:'btn-acc',onclick:closeModal},'Entendido'))))};
   openModal(h('div',{class:'dlg',style:'width:min(760px,100%)'},h('h2',null,'Publicar / programar todas con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     h('div',{class:'muted',style:'font-size:13px;margin-bottom:8px'},'Tareas pendientes de esta sección con vídeo asignado. Para cada una elige: publicar ahora, programar (día y hora) o no publicar. Las programadas las publica Zernio solo y pasan a Done con el link.'),
     h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'},h('span',{class:'muted',style:'font-size:12px'},'Las horas están en'),tz),
     h('div',{style:'max-height:55vh;overflow:auto'},items.map(o=>o.el)),err,
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),go))))}
 function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
-async function zPost(id,sched){if(ZBUSY.has(id))return;ZBUSY.add(id);rerender();let d=null,err=null;
+async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya se está enviando'};ZBUSY.add(id);rerender();let d=null,err=null,res;const say=(m,ms)=>{if(!quiet)toast(m,ms)};
   try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
   ZBUSY.delete(id);
-  if(err||!d)toast('Zernio: '+((d&&d.error)||(err&&err.message)||'sin respuesta'),8000);
-  else if(d.error)toast('Zernio: '+d.error,8000);
-  else if(d.url)zDone(id,d.url,d.post_id);
-  else if(d.ok&&sched){const L=S.d.actions.get(id);if(L)put('actions',id,{...L,status:'Scheduled',zernio_post_id:d.post_id,zernio_note:d.note,zernio_local:sched.scheduled_for,zernio_tz:sched.timezone,zernio_at:zUtc(sched.scheduled_for,sched.timezone)});toast('🕒 Programado con Zernio · '+sched.scheduled_for.replace('T',' '),5000)}
-  else if(d.ok){const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_post_id:d.post_id,zernio_note:d.note});toast('Enviado a Zernio: Instagram lo está procesando. La tarea se completará sola en cuanto salga el link.',7000);zPoll(id,0)}
-  else{const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_note:d.note});toast(d.note||'Zernio no pudo publicar',9000)}
-  rerender()}
+  if(err||!d){res={ok:false,msg:(d&&d.error)||(err&&err.message)||'sin respuesta'};say('Zernio: '+res.msg,8000)}
+  else if(d.error){res={ok:false,msg:d.error};say('Zernio: '+d.error,8000)}
+  else if(d.url){zDone(id,d.url,d.post_id);res={ok:true,msg:'publicado'}}
+  else if(d.ok&&sched){const L=S.d.actions.get(id);if(L)put('actions',id,{...L,status:'Scheduled',zernio_post_id:d.post_id,zernio_note:d.note,zernio_local:sched.scheduled_for,zernio_tz:sched.timezone,zernio_at:zUtc(sched.scheduled_for,sched.timezone)});res={ok:true,msg:'programado '+sched.scheduled_for.replace('T',' ')};say('🕒 Programado con Zernio · '+sched.scheduled_for.replace('T',' '),5000)}
+  else if(d.ok){const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_post_id:d.post_id,zernio_note:d.note});res={ok:true,msg:'enviado, procesando'};say('Enviado a Zernio: la plataforma lo está procesando. La tarea se completará sola en cuanto salga el link.',7000);zPoll(id,0)}
+  else{const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_note:d.note});res={ok:false,msg:d.note||'Zernio no pudo publicar'};say(res.msg,9000)}
+  rerender();return res}
 async function zCheck(id,manual){let d=null;try{const r=await S.sb.functions.invoke('zernio',{body:{action:'check',action_id:id}});d=r.data}catch(e){}
   if(d&&d.url){zDone(id,d.url);return 'done'}
   if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');if(L)put('actions',id,{...L,zernio_note:note});toast(note,9000);return 'failed'}
