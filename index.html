@@ -737,7 +737,7 @@ function ruleErr(c,row,prev){
   if(c==='content'){const st=row.status;const chg=!prev||prev.status!==st;const miss=[];
     const need=(ok,label,was)=>{if(!ok&&(chg||was))miss.push(label)};
     if(R_PLAY.includes(st)){if(R_ACC_TYPES.includes(row.type||'Short Form')){need(arr(row.accounts).length,'cuentas asignadas',prev&&arr(prev.accounts).length);need(arr(row.content_plan).length,'Content Plan',prev&&arr(prev.content_plan).length)}
-      need(row.due_date,'Due Date',prev&&prev.due_date)}
+      if(!OF_TYPES.includes(row.type))need(row.due_date,'Due Date',prev&&prev.due_date)}/* OF: Kalista las pasa a Instructions Added sin fecha y Arnau la pone después */
     if(R_RAW.includes(st))need(hasF(row.raw_files,row.raw_drive),'contenido crudo (Raw Files o link de Raw Content)',prev&&hasF(prev.raw_files,prev.raw_drive));
     if(R_EDIT.includes(st))need(hasF(row.edited_files,row.edited_drive),'contenido editado (Edited Content attachment o link)',prev&&hasF(prev.edited_files,prev.edited_drive));
     /* al aprobar: un vídeo editado distinto por cada cuenta de la misma plataforma */
