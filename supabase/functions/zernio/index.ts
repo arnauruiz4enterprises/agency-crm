@@ -93,9 +93,20 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
   const vd = v.data || {};
   const fileKey = vd.file_key;
   if (!fileKey) return { error: "La variación no tiene el vídeo editado subido al CRM" };
-  // programado: el enlace del vídeo tiene que seguir vivo cuando Zernio lo publique (hasta 14 días)
-  const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
-  if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
+  // vídeo: si es un link (variaciones antiguas importadas, p. ej. Dropbox) se usa tal cual como descarga directa;
+  // si está en el CRM se firma un enlace (programado: que siga vivo cuando Zernio lo publique, hasta 14 días)
+  let mediaUrl = "";
+  if (/^https?:\/\//i.test(fileKey)) {
+    try {
+      const u = new URL(fileKey);
+      if (/(^|\.)dropbox\.com$/i.test(u.hostname)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); }
+      mediaUrl = u.toString();
+    } catch (_) { return { error: "El link del vídeo de la variación no es válido" }; }
+  } else {
+    const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
+    if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
+    mediaUrl = sig.signedUrl;
+  }
 
   // POST DESCRIPTION: de la tarea de contenido (la buena); si no tiene, de las copias de la tarea de posting y de la variación (pueden estar desfasadas)
   let content = "";
@@ -110,7 +121,7 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
   if (platform === "tiktok") psd.privacyLevel = "PUBLIC_TO_EVERYONE";
   const body = {
     content: content || undefined,
-    mediaItems: [{ type: "video", url: sig.signedUrl }],
+    mediaItems: [{ type: "video", url: mediaUrl }],
     platforms: [{ platform, accountId: zid, ...(Object.keys(psd).length ? { platformSpecificData: psd } : {}) }],
     ...(sched ? { scheduledFor: sched.at, timezone: sched.tz } : { publishNow: true }),
   };
