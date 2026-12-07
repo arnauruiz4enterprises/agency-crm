@@ -97,12 +97,13 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
   const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
   if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
 
-  // instrucciones: las de la tarea, si no las de la variación y, si no, las de su tarea de contenido (donde suele estar POST DESCRIPTION)
-  let content = postDescription(a.instructions || "") || postDescription(vd.instructions || "");
+  // instrucciones: las de la tarea; si no, las de su tarea de contenido (la fuente buena); si no, la copia de la variación (puede estar desfasada)
+  let content = postDescription(a.instructions || "");
   if (!content && vd.content_ref) {
     const c = await getDoc("content", String(vd.content_ref));
     content = postDescription(c?.data?.instructions || "");
   }
+  if (!content) content = postDescription(vd.instructions || "");
   const psd: Record<string, unknown> = {};
   if (platform === "instagram" && a.trial_reels) psd.trialParams = { graduationStrategy: "MANUAL" };
   if (platform === "youtube") psd.title = (content.split("\n")[0] || "#shorts").slice(0, 100);
