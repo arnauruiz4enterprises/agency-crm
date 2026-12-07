@@ -1235,6 +1235,17 @@ function filesPop(td,col,row,cfg){closeFilesPop();closePop();if(typeof closeLong
 let longEl=null;
 function closeLong(save){if(!longEl)return;const L=longEl;longEl=null;document.removeEventListener('mousedown',L.out,true);L.el.remove();st.editRow=null;document.querySelectorAll('.lrow.editing').forEach(x=>x.classList.remove('editing'));
   if(save){const v=L.ta.value;const cur=S.d[L.col].get(L.id);if(cur&&(cur[L.k]||'')!==v)return patch(L.col,L.id,{[L.k]:v===''?null:v})}rerender()}
+/* texto largo de solo lectura (p. ej. Instructions en Posting): doble clic = verlo entero, con aviso de POST DESCRIPTION y acceso a la tarea de contenido */
+function postDescOf(ins){const L=String(ins||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p)>/gi,'\n').replace(/<[^>]+>/g,'').split('\n');const isHead=l=>/^\s*\*\*/.test(l)||/^\s*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ·:|-]{3,}$/.test(l.trim());
+  for(let i=0;i<L.length;i++){if(!/POST[\s*]*DESCRIPTION/i.test(L[i]))continue;const out=[];const rest=L[i].replace(/^.*?POST[\s*]*DESCRIPTION[\s*|:]*/i,'').trim();if(rest)out.push(rest);for(let j=i+1;j<L.length&&!isHead(L[j]);j++)out.push(L[j]);const t=out.join('\n').replace(/\*\*/g,'').trim();if(t)return t}return ''}
+function contentOfRow(cfg,row){if(cfg.col==='content')return S.d.content.get(row.id)||row;if(cfg.col==='variations')return srcOf(row);if(cfg.col==='actions'){const v=pvOf(row);return v?srcOf(v):null}return null}
+function longView(col,row,cfg){const live=(S.d[cfg.col]&&S.d[cfg.col].get(row.id))||row;const val=col.calc?col.calc(live):live[col.k];const c=contentOfRow(cfg,live);
+  const isIns=/instruc/i.test(col.k);const pd=isIns?postDescOf(val):'';
+  openModal(h('div',{class:'dlg',style:'width:min(760px,100%)'},h('h2',null,col.l+' 🔒',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
+    h('div',{class:'muted',style:'margin:-6px 0 10px'},(c&&c.content_id)||live[cfg.primary]||'',' · solo lectura aquí'),
+    isIns?h('div',{style:'padding:10px 12px;border-radius:8px;margin-bottom:12px;'+(pd?'background:rgba(32,201,51,.12)':'background:rgba(248,43,96,.12)')},pd?h('div',null,h('b',null,'✅ Tiene POST DESCRIPTION'),h('div',{style:'white-space:pre-wrap;margin-top:4px'},pd)):h('b',null,'⚠️ Sin POST DESCRIPTION: Zernio publicaría el vídeo sin texto')):null,
+    val?richNode(String(val),'ma-instr'):h('div',{class:'muted'},'Sin '+col.l.toLowerCase()+' todavía.'),
+    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},c&&cfg.col!=='content'?h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();recordModal(calCfg(),S.d.content.get(c.id)||c,false)}},'Abrir tarea de contenido para editar ⤢'):null,h('button',{type:'button',onclick:closeModal},'Cerrar')))))}
 function longPop(td,col,row,cfg){closeLong(true);closePop();const R=richEditor(row[col.k]||'',col.l+' de '+(row[cfg.primary]||''));
   const el=h('div',{class:'pop longpop',role:'dialog','aria-label':'Editar '+col.l},
     h('div',{class:'lp-head'},h('b',null,row[cfg.primary]||'Registro'),h('span',{class:'muted'},' · '+col.l),h('span',{style:'flex:1'}),h('span',{class:'muted',style:'font-size:11px'},'Ctrl+Enter guarda · Esc cancela'),h('button',{type:'button',onclick:()=>closeLong(false)},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>closeLong(true)},'Guardar')),R.el);
@@ -1291,6 +1302,7 @@ function pickPop(anchor,col,cfg,current,multi,onChange){if(col.acc)current=[...n
   pop(anchor,[col.acc?h('div',{class:'muted',style:'padding:4px 8px;font-size:12px'},'Cuentas de '+((model()||{}).name||'la modelo')):null,opts.length>6?q:null,infoEl,box,add]);if(multi)popEl.dataset.keep='1';if(col.acc||opts.length>12)popEl.classList.add('wide');if(opts.length>6)q.focus()}
 function editCell(td,col,row,cfg){
   if(col.pick)return col.pick(td,S.d[cfg.col].get(row.id)||row,cfg);
+  if(col.ro&&col.t==='long')return longView(col,row,cfg);
   if(col.t==='check'||col.ro)return;
   if(col.t==='files')return filesPop(td,col,S.d[cfg.col].get(row.id)||row,cfg);
   if(col.t==='long')return longPop(td,col,row,cfg);
@@ -2356,7 +2368,7 @@ document.addEventListener('keydown',e=>{if(gBusy())return;const mod=e.metaKey||e
 /* ---------- posting por plataforma (secciones como Kalista) ---------- */
 const pf={};
 const taskAccount=t=>(t.account_id&&S.d.accounts.get(t.account_id))||accFind(arr(t.account)[0])||null;
-const taskVia=t=>t.method||((taskAccount(t)||{}).post_via)||'Manual';
+const taskVia=t=>{if(t.method)return t.method;const a=taskAccount(t)||{};if(a.post_via)return a.post_via;/* cuentas conectadas a Zernio: sus tareas de posteo van a la sección (Zernio) */if(a.zernio_account_id&&['Post Reel','Post Story','Post','Story'].includes(t.action_type))return 'Zernio';return 'Manual'};
 const accUser=a=>{if(!a)return '';const m=String(a.link||'').match(/(?:x|twitter|instagram|tiktok)\.com\/@?([A-Za-z0-9_.]+)/i);return m?m[1]:String(a.name||'').replace(/\s*\(.*\)\s*$/,'').replace(/^@/,'').trim()};
 const shadowUrl=a=>{const u=accUser(a);return u?'https://shadowban.yuzurisa.com/'+u:null};
 const tAcc=r=>taskAccount(r)||{};
@@ -2387,6 +2399,7 @@ function zPostDlg(t){const a=zAcc(t),v=pvOf(t);if(!a||!v)return toast('Falta la 
   const row=(k,val)=>h('div',{style:'display:flex;gap:10px;padding:4px 0'},h('span',{class:'muted',style:'width:110px;flex:none'},k),h('b',null,val));
   openModal(h('div',{class:'dlg',style:'width:min(440px,100%)'},h('h2',null,'Publicar con Zernio',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
     row('Cuenta',h('span',null,platIcon(a.platform),' @'+(a.zernio_username||a.name))),row('Tipo',t.trial_reels?'Trial reel':'Reel normal'),row('Variación',v.name||t.variation_id||'—'),
+    (()=>{const pd=postDescOf(POST_OV.instructions.calc(t));return row('Descripción',pd?h('span',{style:'white-space:pre-wrap;font-weight:400'},pd.length>220?pd.slice(0,220)+'…':pd):h('span',{style:'color:var(--danger)'},'⚠️ Sin POST DESCRIPTION'))})(),
     h('p',{class:'muted'},'Se publica ahora mismo en la cuenta, con el vídeo editado de la variación y el texto de "POST DESCRIPTION". Al terminar, la tarea pasa a Done con el link del post.'),
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>{closeModal();zPost(t.id)}},'Publicar ahora')))))}
 function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
