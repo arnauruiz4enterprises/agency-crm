@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="model-app-version" content="2026-12-04">
+<meta name="model-app-version" content="2026-12-07">
 <title>Eleve Creators</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -757,9 +757,13 @@ const sbRec=(c,row)=>({col:c,id:String(row.id),model:c==='models'?String(row.id)
 function sbPut(c,row){const p=c+'/'+row.id;const rec=sbRec(c,row);
   S.q[p]=(S.q[p]||Promise.resolve()).then(async()=>{const {error}=S.role==='model'?await S.sb.from('docs').insert(rec):await S.sb.from('docs').upsert(rec);if(error)toast('No se pudo guardar: '+error.message);return !error}).catch(()=>{toast('No se pudo guardar. Revisa tu conexión.');return false});return S.q[p]}
 async function sbLoad(){const all=[];
-  for(let from=0;from<200000;from+=1000){let q=S.sb.from('docs').select('col,id,data');if(S.role==='model')q=q.or('col.neq.content,data->>status.not.in.(Posted,Semi-Posted,Archived,"Not Done",Template)');const {data,error}=await q.order('col').order('id').range(from,from+999);if(error){S.loaded=true;S.loadErr=error.message;rerender();return}all.push(...data);if(data.length<1000)break}
-  COLS.forEach(c=>S.d[c]=new Map());all.forEach(r=>{if(S.d[r.col])S.d[r.col].set(r.id,{...r.data,id:r.id})});S.loaded=true;rerender()}
-function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col])S.d[o.col].delete(o.id)}else{const r=p.new||{};if(S.d[r.col])S.d[r.col].set(r.id,{...(r.data||{}),id:r.id})}rerender()}).subscribe()}catch(e){}}
+  for(let from=0;from<200000;from+=1000){let q=S.sb.from('docs').select('col,id,data,updated_at');if(S.role==='model')q=q.or('col.neq.content,data->>status.not.in.(Posted,Semi-Posted,Archived,"Not Done",Template)');const {data,error}=await q.order('col').order('id').range(from,from+999);if(error){S.loaded=true;S.loadErr=error.message;rerender();return}all.push(...data);if(data.length<1000)break}
+  COLS.forEach(c=>S.d[c]=new Map());all.forEach(r=>{if(S.d[r.col])S.d[r.col].set(r.id,{...r.data,id:r.id});bumpSync(r.updated_at)});S.loaded=true;rerender()}
+function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col])S.d[o.col].delete(o.id)}else{const r=p.new||{};if(S.d[r.col])S.d[r.col].set(r.id,{...(r.data||{}),id:r.id});bumpSync(r.updated_at)}rerender()}).subscribe(st=>{if(st==='SUBSCRIBED'){if(subOnce)sbCatchUp();subOnce=true}})}catch(e){}}
+/* cambios perdidos mientras la conexión en directo estaba cortada (portátil dormido, pestaña en segundo plano, cambio de red): se recogen al volver y cada minuto */
+let SYNC=null,subOnce=false,syncing=false;function bumpSync(t){const n=t?Date.parse(t):NaN;if(!isNaN(n)&&(SYNC==null||n>SYNC))SYNC=n}
+async function sbCatchUp(){if(!S.sb||!S.loaded||syncing||SYNC==null)return;syncing=true;try{const since=new Date(SYNC-30000).toISOString();let n=0;for(let from=0;from<20000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999);if(error)break;data.forEach(r=>{if(S.d[r.col]){const o=S.d[r.col].get(r.id);if(!o||JSON.stringify({...r.data,id:r.id})!==JSON.stringify(o)){S.d[r.col].set(r.id,{...r.data,id:r.id});n++}}bumpSync(r.updated_at)});if(data.length<1000)break}if(n)rerender()}catch(e){}finally{syncing=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sbCatchUp()});window.addEventListener('online',()=>sbCatchUp());setInterval(()=>{if(document.visibilityState==='visible')sbCatchUp()},60000);
 async function initStore(){
   if(S.sb){S.mode='sb';await sbLoad();sbSubscribe();return}
   let db=null; // Preview only: never connect to an external store.
