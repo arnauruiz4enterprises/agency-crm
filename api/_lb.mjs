@@ -215,13 +215,18 @@ body.pf #bg{filter:blur(44px) brightness(.55) saturate(1.15);transform:scale(1.2
 .soc a{width:50px;height:50px;border-radius:50%;background:#ffffff26;display:flex;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
 .soc a img{width:24px;height:24px;position:absolute;inset:0;margin:auto}
 .soc a:has(img) span{display:none}
-.feat{position:relative;display:block;border-radius:22px;overflow:hidden;background:#00aff0;color:#fff;text-decoration:none;min-height:64px;box-shadow:0 6px 24px #0005}
+.feat{position:relative;display:block;border-radius:22px;overflow:hidden;background:#2b2b30;color:#fff;text-decoration:none;min-height:64px;box-shadow:0 6px 24px #0005}
 .feat img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:50% 30%;display:block}
 .feat span{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;font-weight:800;font-size:22px;letter-spacing:-.01em;background:linear-gradient(180deg,#0000,#0008);text-shadow:0 1px 10px #0009}
-.feat.noimg span{position:static;display:block;background:none;padding:20px 16px;text-shadow:none}
+.feat.noimg{background:#00aff0}.feat.noimg span{position:static;display:block;background:none;padding:20px 16px;text-shadow:none}
 .col .btn{width:auto;position:relative;margin-top:0;min-height:58px;padding:12px 58px;border:0;border-radius:16px;background:#18181a;font-size:17px;backdrop-filter:none;-webkit-backdrop-filter:none}
 .col .btn .bi{position:absolute;left:20px;top:0;bottom:0;margin:auto;width:28px;height:28px}
 .col .btn.img{padding:0}
+#going{position:fixed;inset:0;z-index:50;background:#141416;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center}
+#going .gt{margin:10px 0 0;font-size:19px;font-weight:700}#going .gp{margin:0;max-width:300px;font-size:14px;opacity:.7}
+.spin{width:36px;height:36px;border:3px solid #ffffff2e;border-top-color:#fff;border-radius:50%;animation:lbSpin .8s linear infinite}
+@keyframes lbSpin{to{transform:rotate(360deg)}}
+body.going #tsw:not([hidden]){position:fixed;left:0;right:0;top:calc(50% + 90px);z-index:60;margin:0}
 .an-pulse{animation:lbPulse 1.8s ease-in-out infinite}
 .an-bounce{animation:lbBounce 2.4s ease infinite}
 .an-pop{animation:lbPop 2.6s ease infinite}
