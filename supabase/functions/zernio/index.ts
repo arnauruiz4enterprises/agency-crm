@@ -4,7 +4,9 @@
 //   {action:'accounts'}                                  → cuentas conectadas en Zernio (para vincularlas)
 //   {action:'link', account_id, zernio_account_id, zernio_platform?, zernio_username?}
 //                                                        → guarda el ID de Zernio en la ficha de la cuenta del CRM
-//   {action:'post', action_id, dry_run?}                 → publica la tarea de posting con el vídeo de su variación
+//   {action:'post', action_id, dry_run?, scheduled_for?, timezone?}
+//                                                        → publica la tarea de posting con el vídeo de su variación
+//                                                          (con scheduled_for 'AAAA-MM-DDTHH:mm' + timezone IANA: la programa)
 //   {action:'check', action_id}                          → estado del post enviado (link cuando ya está publicado)
 //
 // Secretos: ZERNIO_API_KEY (obligatorio). Autorización: sesión de un admin del CRM,
@@ -72,7 +74,7 @@ function postDescription(ins: string): string {
   return "";
 }
 
-async function doPost(actionId: string, dry: boolean) {
+async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: string } | null) {
   const act = await getDoc("actions", actionId);
   if (!act) return { error: "No existe la tarea " + actionId };
   const a = act.data || {};
@@ -91,7 +93,8 @@ async function doPost(actionId: string, dry: boolean) {
   const vd = v.data || {};
   const fileKey = vd.file_key;
   if (!fileKey) return { error: "La variación no tiene el vídeo editado subido al CRM" };
-  const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, 6 * 3600);
+  // programado: el enlace del vídeo tiene que seguir vivo cuando Zernio lo publique (hasta 14 días)
+  const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
   if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
 
   // instrucciones: las de la tarea, si no las de la variación y, si no, las de su tarea de contenido (donde suele estar POST DESCRIPTION)
@@ -108,9 +111,9 @@ async function doPost(actionId: string, dry: boolean) {
     content: content || undefined,
     mediaItems: [{ type: "video", url: sig.signedUrl }],
     platforms: [{ platform, accountId: zid, ...(Object.keys(psd).length ? { platformSpecificData: psd } : {}) }],
-    publishNow: true,
+    ...(sched ? { scheduledFor: sched.at, timezone: sched.tz } : { publishNow: true }),
   };
-  const summary = { cuenta: ad.name, plataforma: platform, trial: !!a.trial_reels, variacion: vd.name, texto: content, archivo: fileKey };
+  const summary = { cuenta: ad.name, plataforma: platform, trial: !!a.trial_reels, variacion: vd.name, texto: content, archivo: fileKey, programado: sched ? sched.at + " " + sched.tz : null };
   if (dry) return { dry_run: true, ...summary };
 
   const r = await zf("/posts", { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": "eleve-" + actionId + "-" + (+a.zernio_try || 0) } });
@@ -118,7 +121,7 @@ async function doPost(actionId: string, dry: boolean) {
   const pl = Array.isArray(post.platforms) ? post.platforms[0] || {} : {};
   const url = pl.platformPostUrl || post.platformPostUrl || r.body?.platformPostUrl || null;
   const st = pl.status || post.status || null;
-  const note = r.ok ? (url ? "Publicado con Zernio" : "Enviado a Zernio (" + (st || "procesando") + ")") : "Error Zernio " + r.status + ": " + (r.body?.error || r.body?.message || JSON.stringify(r.body).slice(0, 300));
+  const note = r.ok ? (url ? "Publicado con Zernio" : sched ? "Programado con Zernio para " + sched.at.replace("T", " ").slice(0, 16) + " (" + sched.tz + ")" : "Enviado a Zernio (" + (st || "procesando") + ")") : "Error Zernio " + r.status + ": " + (r.body?.error || r.body?.message || JSON.stringify(r.body).slice(0, 300));
   await sb.from("docs").update({ data: { ...a, zernio_post_id: post._id || post.id || null, zernio_note: note, zernio_try: (+a.zernio_try || 0) + (r.ok ? 0 : 1) }, updated_at: new Date().toISOString() }).eq("col", "actions").eq("id", actionId);
   return { ok: r.ok, status: r.status, url, platform_status: st, post_id: post._id || post.id || null, note, ...summary };
 }
@@ -153,7 +156,17 @@ Deno.serve(async (req) => {
       await sb.from("docs").update({ data: d, updated_at: new Date().toISOString() }).eq("col", "accounts").eq("id", acc.id);
       return json({ ok: true, account: acc.id, zernio_account_id: d.zernio_account_id });
     }
-    if (b.action === "post") return json(await doPost(String(b.action_id || ""), !!b.dry_run));
+    if (b.action === "post") {
+      let sched: { at: string; tz: string } | null = null;
+      if (b.scheduled_for) {
+        const at = String(b.scheduled_for);
+        const tz = String(b.timezone || "Europe/Madrid");
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(at)) return json({ error: "Hora de programación no válida (AAAA-MM-DDTHH:mm)" }, 400);
+        if (!/^[A-Za-z_]+\/[A-Za-z_\/]+$/.test(tz)) return json({ error: "Zona horaria no válida" }, 400);
+        sched = { at: at.length === 16 ? at + ":00" : at, tz };
+      }
+      return json(await doPost(String(b.action_id || ""), !!b.dry_run, sched));
+    }
     if (b.action === "check") {
       // estado de un post ya enviado (cuando Instagram aún lo estaba procesando)
       const act = await getDoc("actions", String(b.action_id || ""));
