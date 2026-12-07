@@ -58,7 +58,7 @@ async function getDoc(col: string, id: string) {
 /* Texto de "POST DESCRIPTION" de las instrucciones: el primer bloque que no esté vacío.
    El bloque termina en la siguiente línea de título (empieza por ** o es una línea en MAYÚSCULAS). */
 function postDescription(ins: string): string {
-  const L = String(ins || "").split("\n");
+  const L = String(ins || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(div|p)>/gi, "\n").replace(/<[^>]+>/g, "").split("\n");
   const isHead = (l: string) => /^\s*\*\*/.test(l) || /^\s*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ·:|-]{3,}$/.test(l.trim());
   for (let i = 0; i < L.length; i++) {
     if (!/POST[\s*]*DESCRIPTION/i.test(L[i])) continue;
@@ -94,10 +94,16 @@ async function doPost(actionId: string, dry: boolean) {
   const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, 6 * 3600);
   if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
 
-  const content = postDescription(vd.instructions || "");
+  // instrucciones: las de la tarea, si no las de la variación y, si no, las de su tarea de contenido (donde suele estar POST DESCRIPTION)
+  let content = postDescription(a.instructions || "") || postDescription(vd.instructions || "");
+  if (!content && vd.content_ref) {
+    const c = await getDoc("content", String(vd.content_ref));
+    content = postDescription(c?.data?.instructions || "");
+  }
   const psd: Record<string, unknown> = {};
   if (platform === "instagram" && a.trial_reels) psd.trialParams = { graduationStrategy: "MANUAL" };
   if (platform === "youtube") psd.title = (content.split("\n")[0] || "#shorts").slice(0, 100);
+  if (platform === "tiktok") psd.privacyLevel = "PUBLIC_TO_EVERYONE";
   const body = {
     content: content || undefined,
     mediaItems: [{ type: "video", url: sig.signedUrl }],
