@@ -2404,7 +2404,8 @@ function zernioCell(t){const a=zAcc(t);if(!a||S.role!=='admin')return dashS();co
   if(t.zernio_post_id&&t.zernio_at){const due=t.zernio_at<=Date.now();return h('span',{style:'display:inline-flex;gap:6px;align-items:center;white-space:nowrap',title:t.zernio_note||''},h('span',null,'🕒 '+zFmt(t)),due?h('button',{type:'button',class:'plain',title:'Comprobar si ya se publicó',onclick:e=>{stop(e);zCheck(t.id,true)},ondblclick:stop},'↻'):null)}
   if(t.zernio_post_id&&/^Enviado/.test(t.zernio_note||''))return h('button',{type:'button',class:'plain',onclick:e=>{stop(e);zCheck(t.id,true)},ondblclick:stop},'↻ comprobar');
   if(t.status!=='To Do'||!t.variation_ref)return dashS();
-  return h('button',{type:'button',class:'btn-acc',style:'padding:4px 10px;font-size:12px;white-space:nowrap',onclick:e=>{stop(e);zPostDlg(t)},ondblclick:stop},'▶ Publicar')}
+  const pub=h('button',{type:'button',class:'btn-acc',style:'padding:4px 10px;font-size:12px;white-space:nowrap',onclick:e=>{stop(e);zPostDlg(t)},ondblclick:stop},'▶ Publicar');
+  return /^Error/.test(t.zernio_note||'')?h('span',{style:'display:inline-flex;gap:6px;align-items:center',title:t.zernio_note},h('span',{role:'img','aria-label':'Último intento falló: '+t.zernio_note},'⚠️'),pub):pub}
 /* hora local de una zona (YYYY-MM-DDTHH:mm) → instante UTC en ms */
 function zUtc(local,tz){const [d,tm]=String(local).split('T');const [Y,M,D]=d.split('-').map(Number);const [hh,mm]=String(tm||'0:0').split(':').map(Number);const g=Date.UTC(Y,M-1,D,hh,mm);
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));
@@ -2477,7 +2478,9 @@ async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya s
   rerender();return res}
 async function zCheck(id,manual){let d=null;try{const r=await S.sb.functions.invoke('zernio',{body:{action:'check',action_id:id}});d=r.data}catch(e){}
   if(d&&d.url){zDone(id,d.url);return 'done'}
-  if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');if(L)put('actions',id,{...L,zernio_note:note});toast(note,9000);return 'failed'}
+  if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');
+    /* falló: la tarea vuelve a To Do (sin post de Zernio) para poder reintentar; el aviso sale una vez */
+    if(L){const {zernio_post_id,zernio_at,zernio_local,zernio_tz,...rest}=L;put('actions',id,{...rest,status:L.status==='Scheduled'?'To Do':L.status,zernio_note:note,zernio_try:(+L.zernio_try||0)+1})}toast(note,9000);return 'failed'}
   if(manual)toast('Todavía procesando ('+((d&&d.platform_status)||'sin estado')+'). Prueba en un minuto.');return 'wait'}
 /* programados: cuando pasa su hora, el CRM abierto (admin) comprueba en Zernio y los pasa a Done con el link */
 let zAuto=false;async function zAutoCheck(){if(zAuto||!S.sb||S.role!=='admin'||!S.loaded)return;zAuto=true;try{const L=rows('actions').filter(t=>t.status==='Scheduled'&&t.zernio_post_id&&!t.post_link&&t.zernio_at&&t.zernio_at+60000<Date.now()).slice(0,8);for(const t of L)await zCheck(t.id,false)}catch(e){}finally{zAuto=false}}
