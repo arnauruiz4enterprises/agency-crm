@@ -91,8 +91,18 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
   const v = await getDoc("variations", a.variation_ref);
   if (!v) return { error: "No existe la variación " + a.variation_ref };
   const vd = v.data || {};
-  const fileKey = vd.file_key;
-  if (!fileKey) return { error: "La variación no tiene el vídeo editado subido al CRM" };
+  const cdoc = vd.content_ref ? await getDoc("content", String(vd.content_ref)) : null;
+  const cd = cdoc?.data || {};
+  // vídeo: el de la variación; si no tiene (variaciones antiguas), el editado de su tarea de contenido:
+  // el que se llama -v<N> (N = número de la variación) o, si solo hay uno, ese
+  let fileKey: string = vd.file_key || "";
+  if (!fileKey) {
+    const ef: any[] = Array.isArray(cd.edited_files) ? cd.edited_files : [];
+    const n = +(vd.vnum || (/^Variation-(\d+)-/i.exec(String(vd.name || "")) || [])[1] || 0);
+    const pick = ef.find((f) => n && new RegExp("-v" + n + "\\.", "i").test(String(f?.name || ""))) || (ef.length === 1 ? ef[0] : (n && ef[n - 1]) || null);
+    fileKey = pick ? String(pick.path || pick.url || "") : "";
+  }
+  if (!fileKey) return { error: "No hay vídeo editado: ni la variación ni su tarea de contenido tienen el archivo editado subido" };
   // vídeo: si es un link (variaciones antiguas importadas, p. ej. Dropbox) se usa tal cual como descarga directa;
   // si está en el CRM se firma un enlace (programado: que siga vivo cuando Zernio lo publique, hasta 14 días)
   let mediaUrl = "";
@@ -100,7 +110,12 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
     try {
       const u = new URL(fileKey);
       if (/(^|\.)dropbox\.com$/i.test(u.hostname)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); }
-      mediaUrl = u.toString();
+      if (/(^|\.)drive\.google\.com$/i.test(u.hostname)) {
+        // Google Drive: solo sirve un enlace a un archivo (no a una carpeta), compartido con "cualquiera con el enlace"
+        const id = (/\/file\/d\/([^/]+)/.exec(u.pathname) || [])[1] || u.searchParams.get("id");
+        if (!id) return { error: "El vídeo es un link a una carpeta de Drive, no a un archivo: sube el editado al CRM o pon el link del archivo" };
+        mediaUrl = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id);
+      } else mediaUrl = u.toString();
     } catch (_) { return { error: "El link del vídeo de la variación no es válido" }; }
   } else {
     const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
@@ -109,11 +124,7 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
   }
 
   // POST DESCRIPTION: de la tarea de contenido (la buena); si no tiene, de las copias de la tarea de posting y de la variación (pueden estar desfasadas)
-  let content = "";
-  if (vd.content_ref) {
-    const c = await getDoc("content", String(vd.content_ref));
-    content = postDescription(c?.data?.instructions || "");
-  }
+  let content = postDescription(cd.instructions || "");
   if (!content) content = postDescription(a.instructions || "") || postDescription(vd.instructions || "");
   const psd: Record<string, unknown> = {};
   if (platform === "instagram" && a.trial_reels) psd.trialParams = { graduationStrategy: "MANUAL" };
