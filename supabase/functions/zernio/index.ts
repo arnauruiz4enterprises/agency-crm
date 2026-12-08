@@ -103,25 +103,42 @@ async function doPost(actionId: string, dry: boolean, sched?: { at: string; tz: 
     fileKey = pick ? String(pick.path || pick.url || "") : "";
   }
   if (!fileKey) return { error: "No hay vídeo editado: ni la variación ni su tarea de contenido tienen el archivo editado subido" };
-  // vídeo: si es un link (variaciones antiguas importadas, p. ej. Dropbox) se usa tal cual como descarga directa;
-  // si está en el CRM se firma un enlace (programado: que siga vivo cuando Zernio lo publique, hasta 14 días)
-  let mediaUrl = "";
+  // vídeo con link (variaciones antiguas: Dropbox, Drive): la primera vez se COPIA al almacenamiento del CRM y la
+  // variación pasa a usar esa copia. Así Zernio descarga siempre del CRM y no gastamos descargas del link
+  // (Dropbox bloquea 24 h los links que se descargan demasiado: error 429).
   if (/^https?:\/\//i.test(fileKey)) {
+    let direct = "";
     try {
       const u = new URL(fileKey);
-      if (/(^|\.)dropbox\.com$/i.test(u.hostname)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); }
-      if (/(^|\.)drive\.google\.com$/i.test(u.hostname)) {
+      if (/(^|\.)dropbox\.com$/i.test(u.hostname)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); direct = u.toString(); }
+      else if (/(^|\.)drive\.google\.com$/i.test(u.hostname)) {
         // Google Drive: solo sirve un enlace a un archivo (no a una carpeta), compartido con "cualquiera con el enlace"
         const id = (/\/file\/d\/([^/]+)/.exec(u.pathname) || [])[1] || u.searchParams.get("id");
         if (!id) return { error: "El vídeo es un link a una carpeta de Drive, no a un archivo: sube el editado al CRM o pon el link del archivo" };
-        mediaUrl = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id);
-      } else mediaUrl = u.toString();
+        direct = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id);
+      } else direct = u.toString();
     } catch (_) { return { error: "El link del vídeo de la variación no es válido" }; }
-  } else {
+    if (!dry) {
+      const r = await fetch(direct, { redirect: "follow" });
+      if (r.status === 429) return { error: "Dropbox ha bloqueado temporalmente el link de este vídeo por demasiadas descargas (error 429). Se desbloquea solo en unas 24 h; si corre prisa, sube el editado al CRM." };
+      const ct = r.headers.get("content-type") || "";
+      if (!r.ok) return { error: "No se pudo descargar el vídeo del link (error " + r.status + ")" };
+      if (/text\/html/i.test(ct)) return { error: "El link no es una descarga directa del vídeo (devuelve una página web): comprueba que es público o sube el editado al CRM" };
+      const buf = new Uint8Array(await r.arrayBuffer());
+      const path = (act.model || vd.model || "zernio") + "/" + (vd.content_ref || "sin-tarea") + "/zc-" + String(a.variation_ref).replace(/[^A-Za-z0-9._-]+/g, "_").slice(-60) + ".mp4";
+      const { error: upErr } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: ct.startsWith("video/") ? ct : "video/mp4", upsert: true });
+      if (upErr) return { error: "No se pudo guardar el vídeo en el CRM: " + upErr.message };
+      await sb.from("docs").update({ data: { ...vd, file_key: path, file_key_src: fileKey }, updated_at: new Date().toISOString() }).eq("col", "variations").eq("id", a.variation_ref);
+      fileKey = path;
+    }
+  }
+  let mediaUrl = "";
+  if (!/^https?:\/\//i.test(fileKey)) {
+    // en el CRM: enlace firmado (programado: que siga vivo cuando Zernio lo publique, hasta 14 días)
     const { data: sig, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(fileKey, sched ? 14 * 86400 : 6 * 3600);
     if (sErr || !sig?.signedUrl) return { error: "No se pudo generar el enlace del vídeo: " + (sErr?.message || "") };
     mediaUrl = sig.signedUrl;
-  }
+  } else mediaUrl = fileKey; // solo en dry_run
 
   // POST DESCRIPTION: de la tarea de contenido (la buena); si no tiene, de las copias de la tarea de posting y de la variación (pueden estar desfasadas)
   let content = postDescription(cd.instructions || "");
