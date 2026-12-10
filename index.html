@@ -709,8 +709,18 @@ function hashC(v){let x=7;for(const ch of String(v))x=(x*31+ch.charCodeAt(0))|0;
 const colKey=col=>!col||col.from?null:(col.t==='select'?(col.o||'~'):(col.o||null));
 const PLAT={Instagram:['IG','linear-gradient(45deg,#f9a825,#e91e63 55%,#7b1fa2)'],'Facebook Page':['f','#1877f2'],Facebook:['f','#1877f2'],Twitter:['X','#111'],X:['X','#111'],TikTok:['♪','#111'],YouTube:['▶','#ff0000'],Youtube:['▶','#ff0000'],Twitch:['T','#9146ff'],Threads:['@','#111'],Reddit:['r','#ff4500'],OnlyFans:['OF','#00aff0'],Telegram:['➤','#229ed9'],Snapchat:['S','#e6c800'],Pinterest:['P','#e60023']};
 function platIcon(p){const x=PLAT[p];return h('span',{class:'plat',title:p||'Sin plataforma','aria-label':p||'Sin plataforma',style:'background:'+(x?x[1]:'#6b7280')},x?x[0]:'·')}
-function accFind(label){if(!label)return null;const all=rows('accounts');return all.find(a=>accLabel(a)===label)||all.find(a=>a.name===label)||all.find(a=>String(label).startsWith((a.country||'')+'-'+a.name+'-'))||null}
-function accChip(label){const a=accFind(label);const c=a&&O.account_status&&O.account_status[a.status];return h('span',{class:'chip g accchip',title:label},a?platIcon(a.platform):null,c?h('span',{class:'sdot',style:'background:'+c}):null,h('span',null,label))}
+/* identificador de cuenta guardado en tareas/variaciones/posting: RED·usuario (p. ej. IG·soyflorbel). No lleva el estado, así que no
+   caduca al pasar una cuenta a Cooling Down, y no se confunden cuentas con el mismo nombre en redes distintas. Las etiquetas antiguas
+   (país-nombre-branding-estado) se siguen entendiendo. */
+const PLAT_K={Instagram:'IG',TikTok:'TT',YouTube:'YT',Youtube:'YT',Twitter:'X',X:'X',Threads:'TH','Facebook Page':'FB',Facebook:'FB',Reddit:'RD',OnlyFans:'OF',Twitch:'TW',Telegram:'TG',Snapchat:'SC',Pinterest:'PIN'};
+const accBase=a=>String(a&&a.name||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
+const accKey=a=>(PLAT_K[a&&a.platform]||(a&&a.platform)||'—')+'·'+accBase(a);
+const accOld=a=>[a.country,a.name,a.branding,a.status].map(x=>x||'').join('-');
+function accFind(label){if(!label)return null;const all=rows('accounts');const L=String(label);const lk=L.toLowerCase();
+  const a=all.find(x=>accKey(x).toLowerCase()===lk);if(a)return a;
+  const m=L.match(/^([^·]+)·(.+)$/);if(m){const pk=m[1].toUpperCase(),n=m[2].trim().toLowerCase();return all.find(x=>(PLAT_K[x.platform]||x.platform||'—').toUpperCase()===pk&&accBase(x).toLowerCase()===n)||null}
+  return all.find(x=>accOld(x)===L)||all.find(x=>x.name===L)||all.find(x=>L.startsWith((x.country||'')+'-'+x.name+'-'))||null}
+function accChip(label){const a=accFind(label);const c=a&&O.account_status&&O.account_status[a.status];return h('span',{class:'chip g accchip',title:a?accKey(a)+' · '+(a.status||''):label},a?platIcon(a.platform):null,c?h('span',{class:'sdot',style:'background:'+c}):null,h('span',null,a?accOld(a):label))}
 function repsOf(labels){const cnt={};arr(labels).forEach(l=>{const a=accFind(l);const p=a?(a.platform||'?'):'?';cnt[p]=(cnt[p]||0)+1});const v=Math.max(0,...Object.values(cnt));return v||0}
 const repsFor=r=>r.reps_dont_matter?1:(repsOf(r.accounts)||null);
 const calcReq=r=>{const reps=r.reps_dont_matter?1:(repsOf(r.accounts)||1);const per=Math.max(1,Math.round(+r.shots)||1);return {reps,per,files:reps*per}};
@@ -817,7 +827,7 @@ const model=()=>S.d.models.get(st.model)||rows('models')[0]||null;
 const mine=c=>{const m=model();return m?rows(c).filter(r=>r.model===m.id):[]};
 const accNames=()=>mine('accounts').map(a=>accLabel(a));
 const peopleNames=()=>{const L=(S.people||[]).filter(p=>p.role!=='model').map(p=>p.display_name||p.email).filter(Boolean);const me=settings().me;if(!L.length&&me)L.push(me);return [...new Set(L)].sort()};
-const accLabel=a=>[a.country,a.name,a.branding,a.status].map(x=>x||'').join('-');
+const accLabel=a=>accKey(a);
 
 /* ---------- column sets ---------- */
 const C=(k,l,t,x)=>({k,l,t:t||'text',...(x||{})});
@@ -1017,7 +1027,10 @@ async function accFetchProfiles(ids,manual,force){if(!S.sb||S.role!=='admin'||!i
 function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHook=true;try{
   if(c==='accounts'&&row.link&&(!prev||prev.link!==row.link||!prev.platform)){const x=accFromLink(row.link);const upd={};if(x&&x.platform&&row.platform!==x.platform)upd.platform=x.platform;const nm=accAutoName(row,prev);if(nm)upd.name=nm;if(Object.keys(upd).length){put('accounts',row.id,{...row,...upd},true);Object.assign(row,upd)}if(x&&['Instagram','TikTok'].includes(x.platform)&&x.user&&(!row.bio||!row.pfp)){const id=row.id;setTimeout(()=>accFetchProfiles([id],false),300)}}
   /* si cambia el estado/nombre/branding de una cuenta, las tareas abiertas pasan a la etiqueta nueva (si no, en el selector sale dos veces) */
-  if(c==='accounts'&&prev&&accLabel(prev)!==accLabel(row)){const o=accLabel(prev),nw=accLabel(row);rows('content').forEach(r=>{if(PURGE_ST.includes(r.status))return;const L=arr(r.accounts);if(!L.includes(o))return;put('content',r.id,{...r,accounts:[...new Set(L.map(x=>x===o?nw:x))]},true)})}
+  if(c==='accounts'&&prev&&accKey(prev)!==accKey(row)){const o=accKey(prev),nw=accKey(row);const sw=L=>[...new Set(arr(L).map(x=>x===o?nw:x))];
+    rows('content').forEach(r=>{if(arr(r.accounts).includes(o))put('content',r.id,{...r,accounts:sw(r.accounts)},true)});
+    rows('variations').forEach(v=>{if(arr(v.accounts).includes(o))put('variations',v.id,{...v,accounts:sw(v.accounts)},true)});
+    rows('actions').forEach(t=>{if(arr(t.account).includes(o))put('actions',t.id,{...t,account:sw(t.account)},true)})}
   if(c==='models'&&row.mstatus==='Onboarding'&&(!prev||prev.mstatus!=='Onboarding')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
@@ -1834,7 +1847,7 @@ function pipelineView(tab,root){const kind=tab.trial===true?'trial':(tab.types||
   const byAcc=new Map();kv.forEach(v=>{let ids=v.account_id?[v.account_id]:arr(v.accounts).map(l=>{const f=accFind(l);return f&&f.id}).filter(Boolean);ids.forEach(id=>{if(!byAcc.has(id))byAcc.set(id,[]);byAcc.get(id).push(v)})});
   const SCH=schedVars();const asg=new Map();rows('actions').forEach(t=>{if(t.variation_ref){if(!asg.has(t.variation_ref))asg.set(t.variation_ref,[]);asg.get(t.variation_ref).push(t)}});
   const kindLbl=t=>KIND[kindOf(t)]?kindOf(t):'';const fmtD=d=>{const x=new Date(String(d)+'T12:00');return isNaN(x)?String(d||''):x.getDate()+' '+x.toLocaleDateString('en-US',{month:'short'})};
-  const assigned=v=>{const L=asg.get(v.id)||[];if(!L.length)return '—';return L.map(t=>[kindLbl(t),fmtD(t.due),(arr(t.account)[0]||'').split('-')[1]||'',isDone(t)?'posted':null].filter(Boolean).join(' · ')).join(' | ')};
+  const assigned=v=>{const L=asg.get(v.id)||[];if(!L.length)return '—';return L.map(t=>[kindLbl(t),fmtD(t.due),(accFind(arr(t.account)[0])||{}).name||'',isDone(t)?'posted':null].filter(Boolean).join(' · ')).join(' | ')};
   const content=mine('content').filter(r=>kind==='stories'?r.type==='Stories':(r.type==='Short Form'&&(kind==='trial'?!!r.trial_reels:!r.trial_reels)));
   const plats=[...new Set(allAcc.map(a=>a.platform).filter(Boolean))].sort();const verts=[...new Set(kv.map(v=>v.vertical).filter(Boolean))].sort();
   const accSt=Object.keys(O.account_status||{});
