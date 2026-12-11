@@ -2521,6 +2521,8 @@ function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions
 async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya se está enviando'};if(S.mode==='sb'&&S.live===false){if(!quiet)liveOk('publicar con Zernio');return {ok:false,msg:'sin conexión en vivo'}}ZBUSY.add(id);rerender();let d=null,err=null,res;const say=(m,ms)=>{if(!quiet)toast(m,ms)};
   try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
   ZBUSY.delete(id);
+  /* la función de Zernio ya ha escrito en la tarea (id del post, nota): traer esa versión antes de guardar, o el guardado chocaría con ella */
+  if(d&&!err&&!d.error&&S.mode==='sb')await refetchRow('actions',id);
   if(err||!d){res={ok:false,msg:(d&&d.error)||(err&&err.message)||'sin respuesta'};say('Zernio: '+res.msg,8000)}
   else if(d.error){res={ok:false,msg:d.error};say('Zernio: '+d.error,8000)}
   else if(d.url){zDone(id,d.url,d.post_id);res={ok:true,msg:'publicado'}}
