@@ -759,7 +759,7 @@ function ruleErr(c,row,prev){
 function put(c,id,data,quiet,force){if(!force&&!inHook&&S.role!=='model'&&S.loaded){const prv=S.d[c]&&S.d[c].get(id);const e=prv&&ruleErr(c,{...data,id},prv);if(e){toast(e,6000);rerender();const p=Promise.resolve(false);p.blocked=true;return p}}
   if(c==='actions'&&!force&&S.mode==='sb'&&S.live===false&&POST_TYPES.includes(data.action_type)&&isDone(data)&&!isDone(S.d.actions.get(id))){toast('Sin conexión en vivo: no se puede marcar como publicada hasta que vuelva. Recarga si tarda.',7000);rerender();const p=Promise.resolve(false);p.blocked=true;return p}
   VA_CACHE=new Map();PSET=null;const row={...data,id};const prev0=S.d[c].get(id);const reopen=c==='actions'&&POST_TYPES.includes(row.action_type)&&isDone(prev0)&&!isDone(row);if(c==='content'&&S.role!=='model'&&S.loaded){const q=calcReq(row);row.reps_needed=q.reps;row.files_needed=q.files;if(!quiet&&row.status==='Not Approved'&&(!prev0||prev0.status!=='Not Approved')&&!String(row.reject_reason||'').trim())setTimeout(()=>toast('Not Approved vuelve al editor. Escribe el “Motivo de rechazo” para que sepa qué rehacer en la edición.'),300)}const prev=S.d[c].get(id);if(c==='linkpages'&&S.mode==='sb'){return sbPut(c,row).then(saved=>{if(saved){S.d[c].set(id,row);if(!quiet)rerender()}return saved})}S.d[c].set(id,row);try{afterPut(c,row,prev)}catch(e){}if(!quiet)rerender();
-  if(S.mode==='sb')return sbPut(c,row,{reopen});
+  if(S.mode==='sb')return sbPut(c,row,{reopen,base:prev0});
   if(S.mode==='db'){const p=c+'/'+id;S.q[p]=(S.q[p]||Promise.resolve()).then(()=>S.db.collection(c).doc(id).set(clean(row))).catch(e=>{toast('Could not save: '+((e&&e.code)||'error')+'. Check your access to this page.')});return S.q[p]}
   saveLocal(c);return Promise.resolve()}
 function patch(c,id,p){const cur=S.d[c].get(id)||{};return put(c,id,{...cur,...p})}
@@ -770,9 +770,20 @@ function sbPut(c,row,opt){const p=c+'/'+row.id;const rec=sbRec(c,row);if(opt&&op
     if(S.role==='model'){const {error}=await S.sb.from('docs').insert(rec);if(error)toast('No se pudo guardar: '+error.message);return !error}
     const ver=VER.get(p);let res;
     if(ver){res=await S.sb.from('docs').update({model:rec.model,data:rec.data,updated_at:rec.updated_at}).eq('col',c).eq('id',String(row.id)).eq('updated_at',ver).select('updated_at');
-      if(!res.error&&!(res.data&&res.data.length)){const cur=await S.sb.from('docs').select('updated_at').eq('col',c).eq('id',String(row.id)).maybeSingle();
-        if(cur.data&&vMicro(cur.data.updated_at)===vMicro(ver))res=await S.sb.from('docs').upsert(rec).select('updated_at');/* misma versión escrita de otra forma: no es un conflicto */
-        else{await refetchRow(c,row.id,cur.data?'No se guardó: este registro cambió en otro sitio (otra persona o pestaña). Te enseño la versión actual.':'No se guardó: este registro ya no existe.');return false}}}
+      /* el registro cambió en el servidor (otra persona, otra pestaña o una automatización): como Airtable, se fusiona campo a campo.
+         Solo se escriben los campos que TÚ has cambiado, encima de la versión actual; lo que cambiaron los demás se conserva. */
+      for(let tries=0;tries<4&&!res.error&&!(res.data&&res.data.length);tries++){
+        const cur=await S.sb.from('docs').select('data,updated_at').eq('col',c).eq('id',String(row.id)).maybeSingle();
+        if(cur.error){res=cur;break}
+        if(!cur.data){await refetchRow(c,row.id,'No se guardó: este registro ya no existe.');return false}
+        if(vMicro(cur.data.updated_at)===vMicro(ver)&&!tries){res=await S.sb.from('docs').upsert(rec).select('updated_at');break}
+        const base=clean((opt&&opt.base)||{}),mine=rec.data,merged={...(cur.data.data||{})};const sj=x=>JSON.stringify(x===undefined?null:x);let nch=0;
+        new Set([...Object.keys(mine),...Object.keys(base)]).forEach(k=>{if(k==='reopen'||sj(mine[k])===sj(base[k]))return;nch++;if(k in mine)merged[k]=mine[k];else delete merged[k]});
+        if(!nch){S.d[c]&&S.d[c].set(row.id,{...(cur.data.data||{}),id:row.id});setVer(c,row.id,cur.data.updated_at,true);rerender();return true}
+        if(mine.reopen)merged.reopen=true;
+        res=await S.sb.from('docs').update({data:merged,updated_at:new Date().toISOString()}).eq('col',c).eq('id',String(row.id)).eq('updated_at',cur.data.updated_at).select('updated_at');
+        if(!res.error&&res.data&&res.data.length){const m={...merged};delete m.reopen;S.d[c]&&S.d[c].set(row.id,{...m,id:row.id});rerender()}}
+      if(!res.error&&!(res.data&&res.data.length)){await refetchRow(c,row.id,'No se pudo guardar: este registro está cambiando muy seguido. Vuelve a intentarlo.');return false}}
     else res=await S.sb.from('docs').upsert(rec).select('updated_at');
     if(res.error){const m=String(res.error.message||'');await refetchRow(c,row.id,m.includes('POSTING_GUARD')?m.replace(/^.*POSTING_GUARD:\s*/,''):'No se pudo guardar: '+m);return false}
     const u=res.data&&res.data[0]&&res.data[0].updated_at;if(u)setVer(c,row.id,u,true);return true}).catch(()=>{toast('No se pudo guardar. Revisa tu conexión.');refetchRow(c,row.id);return false});return S.q[p]}
