@@ -641,6 +641,7 @@ body.guide-on>*:not(#guide){display:none!important}
     <button id="menuBtn" type="button" aria-label="Open menu">☰</button>
     <div><h1 id="title">Accounts</h1><div class="sub" id="subtitle"></div></div>
     <span class="sp"></span>
+    <span id="syncDot" class="muted" style="font-size:12px;margin-right:10px;white-space:nowrap" aria-live="polite"></span>
     <button id="searchBtn" type="button" class="fbtn" aria-label="Buscar (Ctrl+K)"><span>🔎</span> <span class="op">Buscar</span> <kbd class="muted" style="font-size:11px">⌘K</kbd></button>
     <button id="modelBtn" type="button" class="fbtn"><span class="op">Model:</span> <b id="modelName">—</b> ▾</button>
     <button id="themeBtn" type="button" aria-label="Theme">◐</button>
@@ -757,59 +758,85 @@ function ruleErr(c,row,prev){
   if(c==='actions'&&POST_TYPES.includes(row.action_type)&&isDone(row)&&!String(row.post_link||'').trim()&&(!prev||!isDone(prev)||String(prev.post_link||'').trim()))return 'No se puede marcar como hecha sin el link del post publicado (Post Link).';
   return null}
 function put(c,id,data,quiet,force){if(!force&&!inHook&&S.role!=='model'&&S.loaded){const prv=S.d[c]&&S.d[c].get(id);const e=prv&&ruleErr(c,{...data,id},prv);if(e){toast(e,6000);rerender();const p=Promise.resolve(false);p.blocked=true;return p}}
-  if(c==='actions'&&!force&&S.mode==='sb'&&S.live===false&&POST_TYPES.includes(data.action_type)&&isDone(data)&&!isDone(S.d.actions.get(id))){toast('Sin conexión en vivo: no se puede marcar como publicada hasta que vuelva. Recarga si tarda.',7000);rerender();const p=Promise.resolve(false);p.blocked=true;return p}
   VA_CACHE=new Map();PSET=null;const row={...data,id};const prev0=S.d[c].get(id);const reopen=c==='actions'&&POST_TYPES.includes(row.action_type)&&isDone(prev0)&&!isDone(row);if(c==='content'&&S.role!=='model'&&S.loaded){const q=calcReq(row);row.reps_needed=q.reps;row.files_needed=q.files;if(!quiet&&row.status==='Not Approved'&&(!prev0||prev0.status!=='Not Approved')&&!String(row.reject_reason||'').trim())setTimeout(()=>toast('Not Approved vuelve al editor. Escribe el “Motivo de rechazo” para que sepa qué rehacer en la edición.'),300)}const prev=S.d[c].get(id);if(c==='linkpages'&&S.mode==='sb'){return sbPut(c,row).then(saved=>{if(saved){S.d[c].set(id,row);if(!quiet)rerender()}return saved})}S.d[c].set(id,row);try{afterPut(c,row,prev)}catch(e){}if(!quiet)rerender();
   if(S.mode==='sb')return sbPut(c,row,{reopen,base:prev0});
   if(S.mode==='db'){const p=c+'/'+id;S.q[p]=(S.q[p]||Promise.resolve()).then(()=>S.db.collection(c).doc(id).set(clean(row))).catch(e=>{toast('Could not save: '+((e&&e.code)||'error')+'. Check your access to this page.')});return S.q[p]}
   saveLocal(c);return Promise.resolve()}
 function patch(c,id,p){const cur=S.d[c].get(id)||{};return put(c,id,{...cur,...p})}
-function del(c,id){const old=S.d[c].get(id);if(old&&S.mode==='sb')['attachments','raw_files'].forEach(k=>{if(old[k])removeFiles(old[k],id)});S.d[c].delete(id);rerender();if(S.mode==='sb'){S.sb.from('docs').delete().eq('col',c).eq('id',String(id)).then(({error})=>{if(error)toast('No se pudo borrar: '+error.message)})}else if(S.mode==='db'){S.db.collection(c).doc(id).delete().catch(()=>toast('Could not delete.'))}else saveLocal(c)}
+function del(c,id){const old=S.d[c].get(id);if(old&&S.mode==='sb')['attachments','raw_files'].forEach(k=>{if(old[k])removeFiles(old[k],id)});S.d[c].delete(id);rerender();if(S.mode==='sb'){S.sb.from('docs').delete().eq('col',c).eq('id',String(id)).then(({error})=>{if(error)refetchRow(c,id,'No se pudo borrar: '+error.message)})}else if(S.mode==='db'){S.db.collection(c).doc(id).delete().catch(()=>toast('Could not delete.'))}else saveLocal(c)}
 const sbRec=(c,row)=>({col:c,id:String(row.id),model:c==='models'?String(row.id):(row.model||null),data:clean(row),updated_at:new Date().toISOString()});
-function sbPut(c,row,opt){const p=c+'/'+row.id;const rec=sbRec(c,row);if(opt&&opt.reopen)rec.data={...rec.data,reopen:true};
+/* GUARDADO POR CAMPOS (como Airtable). Cada guardado manda al servidor solo los campos que han cambiado en esa edición y el servidor
+   los aplica encima de la versión actual en una sola operación (docs_patch): dos personas, dos pestañas o una automatización pueden
+   tocar el mismo registro a la vez sin pisarse; si tocan el mismo campo, vale el último. Sin conexión, los cambios esperan en cola
+   y se mandan solos al volver. PEND = cambios míos aún sin confirmar: se reaplican sobre lo que llega del servidor. */
+const sjs=x=>x===undefined?'null':JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>{o[q]=v[q];return o},{}):v);
+const PEND=new Map();
+function withPend(k,row){const P=PEND.get(k);if(!P||!P.length)return row;const r={...row};P.forEach(x=>{Object.assign(r,x.set);x.unset.forEach(q=>delete r[q])});return r}
+/* aplica al estado local una versión que viene del servidor; devuelve true si cambió algo en pantalla */
+function srvApply(c,id,data,u,force){const k=c+'/'+id;const o=VER.get(k);if(!force&&o&&u&&vMicro(u)<vMicro(o))return false;setVer(c,id,u,force);if(!S.d[c])return false;const nr=withPend(k,{...(data||{}),id});const cur=S.d[c].get(id);if(cur&&sjs(cur)===sjs(nr))return false;S.d[c].set(id,nr);return true}
+const netErr=res=>{const st=res.status|0,m=String(res.error&&res.error.message||'');return st===0||st>=500||st===408||st===429||st===401||/failed to fetch|networkerror|load failed|network request failed|timeout/i.test(m)};
+const waitNet=ms=>new Promise(r=>{const f=()=>{clearTimeout(t);window.removeEventListener('online',f);r()};const t=setTimeout(f,ms);window.addEventListener('online',f)});
+/* envía y, si falla por conexión, reintenta hasta que vuelva (los errores de verdad se devuelven) */
+async function sbSend(fn){for(let n=0;;n++){let res;try{res=await fn()}catch(e){res={error:{message:String((e&&e.message)||e)},status:0}}
+  if(!res.error){syncOff(false);return res}const st=res.status|0;if(!netErr(res)||(st!==0&&n>=4))return res;
+  if(st===0)syncOff(true);await waitNet(Math.min(30000,1500*Math.pow(2,Math.min(n,5))))}}
+function sbPut(c,row,opt){const p=c+'/'+row.id;const rec=sbRec(c,row);
+  if(S.role==='model'){S.q[p]=(S.q[p]||Promise.resolve()).then(async()=>{const {error}=await S.sb.from('docs').insert(rec);if(error)toast('No se pudo guardar: '+error.message);return !error}).catch(()=>{toast('No se pudo guardar. Revisa tu conexión.');return false});return S.q[p]}
+  let patch=null;
+  if(opt&&opt.base){const base=clean(opt.base),mine=rec.data,set={},unset=[];
+    new Set([...Object.keys(mine),...Object.keys(base)]).forEach(k=>{if(sjs(mine[k])===sjs(base[k]))return;if(k in mine)set[k]=mine[k];else unset.push(k)});
+    if(!Object.keys(set).length&&!unset.length&&!opt.reopen)return S.q[p]||Promise.resolve(true);
+    patch={set,unset};const P=PEND.get(p)||[];P.push(patch);PEND.set(p,P)}
+  const done=()=>{if(!patch)return;const P=(PEND.get(p)||[]).filter(x=>x!==patch);if(P.length)PEND.set(p,P);else PEND.delete(p)};
+  syncBusy(1);
   S.q[p]=(S.q[p]||Promise.resolve()).then(async()=>{
-    if(S.role==='model'){const {error}=await S.sb.from('docs').insert(rec);if(error)toast('No se pudo guardar: '+error.message);return !error}
-    const ver=VER.get(p);let res;
-    if(ver){res=await S.sb.from('docs').update({model:rec.model,data:rec.data,updated_at:rec.updated_at}).eq('col',c).eq('id',String(row.id)).eq('updated_at',ver).select('updated_at');
-      /* el registro cambió en el servidor (otra persona, otra pestaña o una automatización): como Airtable, se fusiona campo a campo.
-         Solo se escriben los campos que TÚ has cambiado, encima de la versión actual; lo que cambiaron los demás se conserva. */
-      for(let tries=0;tries<4&&!res.error&&!(res.data&&res.data.length);tries++){
-        const cur=await S.sb.from('docs').select('data,updated_at').eq('col',c).eq('id',String(row.id)).maybeSingle();
-        if(cur.error){res=cur;break}
-        if(!cur.data){await refetchRow(c,row.id,'No se guardó: este registro ya no existe.');return false}
-        if(vMicro(cur.data.updated_at)===vMicro(ver)&&!tries){res=await S.sb.from('docs').upsert(rec).select('updated_at');break}
-        const base=clean((opt&&opt.base)||{}),mine=rec.data,merged={...(cur.data.data||{})};const sj=x=>JSON.stringify(x===undefined?null:x);let nch=0;
-        new Set([...Object.keys(mine),...Object.keys(base)]).forEach(k=>{if(k==='reopen'||sj(mine[k])===sj(base[k]))return;nch++;if(k in mine)merged[k]=mine[k];else delete merged[k]});
-        if(!nch){S.d[c]&&S.d[c].set(row.id,{...(cur.data.data||{}),id:row.id});setVer(c,row.id,cur.data.updated_at,true);rerender();return true}
-        if(mine.reopen)merged.reopen=true;
-        res=await S.sb.from('docs').update({data:merged,updated_at:new Date().toISOString()}).eq('col',c).eq('id',String(row.id)).eq('updated_at',cur.data.updated_at).select('updated_at');
-        if(!res.error&&res.data&&res.data.length){const m={...merged};delete m.reopen;S.d[c]&&S.d[c].set(row.id,{...m,id:row.id});rerender()}}
-      if(!res.error&&!(res.data&&res.data.length)){await refetchRow(c,row.id,'No se pudo guardar: este registro está cambiando muy seguido. Vuelve a intentarlo.');return false}}
-    else res=await S.sb.from('docs').upsert(rec).select('updated_at');
+    const res=await sbSend(()=>patch?S.sb.rpc('docs_patch',{p_col:c,p_id:String(row.id),p_set:opt.reopen?{...patch.set,reopen:true}:patch.set,p_unset:patch.unset}):S.sb.from('docs').upsert(rec).select('data,updated_at'));
+    done();
     if(res.error){const m=String(res.error.message||'');await refetchRow(c,row.id,m.includes('POSTING_GUARD')?m.replace(/^.*POSTING_GUARD:\s*/,''):'No se pudo guardar: '+m);return false}
-    const u=res.data&&res.data[0]&&res.data[0].updated_at;if(u)setVer(c,row.id,u,true);return true}).catch(()=>{toast('No se pudo guardar. Revisa tu conexión.');refetchRow(c,row.id);return false});return S.q[p]}
+    const r0=Array.isArray(res.data)?res.data[0]:res.data;
+    if(!r0){if(patch){if(S.d[c])S.d[c].delete(row.id);VER.delete(p);rerender();toast('No se guardó: este registro ya no existe (alguien lo borró).',7000)}return false}
+    bumpSync(r0.updated_at);if(srvApply(c,row.id,r0.data,r0.updated_at,true))rerender();return true
+  }).catch(()=>{done();toast('No se pudo guardar. Vuelve a intentarlo.');refetchRow(c,row.id);return false}).finally(()=>syncBusy(-1));return S.q[p]}
 async function sbLoad(){const all=[];
   for(let from=0;from<200000;from+=1000){let q=S.sb.from('docs').select('col,id,data,updated_at');if(S.role==='model')q=q.or('col.neq.content,data->>status.not.in.(Posted,Semi-Posted,Archived,"Not Done",Template)');const {data,error}=await q.order('col').order('id').range(from,from+999);if(error){S.loaded=true;S.loadErr=error.message;rerender();return}all.push(...data);if(data.length<1000)break}
   COLS.forEach(c=>S.d[c]=new Map());all.forEach(r=>{if(S.d[r.col])S.d[r.col].set(r.id,{...r.data,id:r.id});setVer(r.col,r.id,r.updated_at,true);bumpSync(r.updated_at)});S.loaded=true;rerender()}
-function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col])S.d[o.col].delete(o.id);VER.delete(o.col+'/'+o.id)}else{const r=p.new||{};const k=r.col+'/'+r.id;const o=VER.get(k);if(o&&r.updated_at&&vMicro(r.updated_at)<vMicro(o)){return}const nr={...(r.data||{}),id:r.id};const ext=S.openRec&&S.openRec.col===r.col&&S.openRec.id===r.id&&S.d[r.col]&&JSON.stringify(S.d[r.col].get(r.id))!==JSON.stringify(nr);if(S.d[r.col])S.d[r.col].set(r.id,nr);if(ext)setTimeout(()=>S.openRec&&S.openRec.ext(),0);setVer(r.col,r.id,r.updated_at);bumpSync(r.updated_at)}rerender()}).on('postgres_changes',{event:'*',schema:'public',table:'account_secrets'},p=>{if(!ACCSEC)return;const id=(p.new&&p.new.account_id)||(p.old&&p.old.account_id);if(!id)return;if(p.eventType==='DELETE'){ACCSEC.delete(id);ACCV.delete(id)}else{const nv=p.new||{};const o=ACCV.get(id);if(o&&nv.updated_at&&vMicro(nv.updated_at)<vMicro(o))return;ACCSEC.set(id,nv.data||{});ACCV.set(id,nv.updated_at)}if(CRED_OPEN&&CRED_OPEN.id===id)CRED_OPEN.ext();rerender()}).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>accSoon()).on('postgres_changes',{event:'*',schema:'public',table:'access_secrets'},()=>accSoon()).subscribe(st=>{if(st==='SUBSCRIBED'){liveSet(true);if(subOnce){sbCatchUp();reloadSide()}subOnce=true}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')liveSet(false)})}catch(e){}}
+function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col]&&S.d[o.col].delete(o.id))liveRender();VER.delete(o.col+'/'+o.id);return}const r=p.new||{};if(!r.id)return;bumpSync(r.updated_at);if(srvApply(r.col,r.id,r.data,r.updated_at)){extOpen(r.col,r.id);liveRender()}}).on('postgres_changes',{event:'*',schema:'public',table:'account_secrets'},p=>{if(!ACCSEC)return;const id=(p.new&&p.new.account_id)||(p.old&&p.old.account_id);if(!id)return;if(p.eventType==='DELETE'){ACCSEC.delete(id);ACCV.delete(id)}else{const nv=p.new||{};const o=ACCV.get(id);if(o&&nv.updated_at&&vMicro(nv.updated_at)<vMicro(o))return;ACCSEC.set(id,nv.data||{});ACCV.set(id,nv.updated_at)}if(CRED_OPEN&&CRED_OPEN.id===id)CRED_OPEN.ext();rerender()}).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>accSoon()).on('postgres_changes',{event:'*',schema:'public',table:'access_secrets'},()=>accSoon()).subscribe(st=>{if(st==='SUBSCRIBED'){liveSet(true);if(subOnce){sbCatchUp();reloadSide()}subOnce=true}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')liveSet(false)})}catch(e){}}
 /* cambios perdidos mientras la conexión en directo estaba cortada (portátil dormido, pestaña en segundo plano, cambio de red): se recogen al volver y cada minuto */
 /* versión de cada registro en el servidor (updated_at): un guardado solo se aplica si nadie lo ha cambiado desde entonces */
 const VER=new Map();const vMicro=t=>{if(!t)return 0;const s=String(t).replace(' ','T').replace(/\+00$/,'+00:00');const ms=Date.parse(s);const f=(String(t).match(/\.(\d+)/)||[,''])[1].padEnd(6,'0').slice(0,6);return isNaN(ms)?0:Math.floor(ms/1000)*1e6+(+f)};
 function setVer(c,id,u,force){if(!u)return;const k=c+'/'+id;const o=VER.get(k);if(force||!o||vMicro(u)>=vMicro(o))VER.set(k,u)}
-async function refetchRow(c,id,msg){try{const {data,error}=await S.sb.from('docs').select('id,data,updated_at').eq('col',c).eq('id',String(id)).maybeSingle();if(error)return;
-  if(data){S.d[c]&&S.d[c].set(id,{...data.data,id});setVer(c,id,data.updated_at,true)}else{S.d[c]&&S.d[c].delete(id);VER.delete(c+'/'+id)}
+async function refetchRow(c,id,msg){try{const {data,error}=await S.sb.from('docs').select('id,data,updated_at').eq('col',c).eq('id',String(id)).maybeSingle();if(error){if(msg)toast(msg,8000);return}
+  if(data)srvApply(c,id,data.data,data.updated_at,true);else{S.d[c]&&S.d[c].delete(id);VER.delete(c+'/'+id)}
   if(c==='actions'&&data){const t={...data.data,id};const v=t.variation_ref&&S.d.variations.get(t.variation_ref);if(v&&v.vstatus==='Posted'&&!isDone(t)&&!rows('actions').some(x=>x.id!==t.id&&x.variation_ref===v.id&&isDone(x)))put('variations',v.id,{...v,vstatus:'Approved',posted:null},true)}
   rerender();if(msg)toast(msg,8000)}catch(e){}}
-/* conexión en vivo: si se corta, aviso y se bloquea lo que podría duplicar un post (descargar, publicar, marcar publicada) */
-function liveSet(ok){if(ok){S.live=true;S.liveDown=0}else if(S.live!==false){S.live=false;S.liveDown=Date.now()}liveBanner()}
-function liveOk(what){if(S.mode!=='sb'||S.live!==false)return true;toast('Sin conexión en vivo: '+(what||'esta acción')+' está bloqueado hasta que vuelva, para no duplicar nada. Recarga si tarda.',7000);return false}
-function liveBanner(){let b=document.getElementById('live-warn');const down=S.mode==='sb'&&S.live===false&&S.liveDown&&Date.now()-S.liveDown>30000;
-  if(!down){if(b)b.remove();return}const secs=Math.round((Date.now()-S.liveDown)/1000);
-  if(!b){b=h('div',{id:'live-warn',role:'alert',style:'position:fixed;top:0;left:0;right:0;z-index:9999;background:#b42318;color:#fff;padding:8px 14px;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:center'});document.body.append(b)}
-  b.replaceChildren(h('span',null,'⚠️ Conexión en vivo cortada desde hace '+secs+' s: lo que ves puede no estar al día. Descargar, publicar y marcar como publicada están bloqueados.'),h('button',{type:'button',style:'background:#fff;color:#b42318;border:0;border-radius:6px;padding:4px 10px;font-weight:600;cursor:pointer',onclick:()=>location.reload()},'Recargar'))}
-setInterval(()=>{if(S.live===false&&S.sb){try{const ch=S.sb.getChannels().find(c=>c.topic==='realtime:docs-live');if(ch&&ch.state==='joined'){liveSet(true);sbCatchUp()}}catch(e){}}liveBanner()},5000);window.addEventListener('offline',()=>liveSet(false));window.addEventListener('online',()=>{if(S.sb)setTimeout(()=>sbCatchUp(),500)});
+/* estado de guardado y conexión: un texto discreto en la cabecera (Guardando… / Guardado ✓ / Sin conexión · N cambios pendientes).
+   No se bloquea nada: lo que podría duplicar un post lo impide el servidor (candados de la base de datos y comprobaciones al publicar). */
+const SY={busy:0,off:false,saved:0,since:0};let liveT=null,lastCatch=0;
+const liveRender=()=>{clearTimeout(liveT);liveT=setTimeout(rerender,40)};
+function extOpen(c,id){if(S.openRec&&S.openRec.col===c&&S.openRec.id===id)setTimeout(()=>S.openRec&&S.openRec.ext(),0)}
+function syncBusy(d){if(d>0&&!SY.busy){SY.since=Date.now();setTimeout(syncUI,450)}SY.busy=Math.max(0,SY.busy+d);if(d<0&&!SY.busy){SY.saved=Date.now();setTimeout(syncUI,2600)}syncUI()}
+function syncOff(v){if(SY.off!==v){SY.off=v;syncUI()}}
+function liveSet(ok){if(ok){S.live=true;S.liveDown=0}else if(S.live!==false){S.live=false;S.liveDown=Date.now()}syncUI()}
+function syncUI(){const el=document.getElementById('syncDot');if(!el)return;if(S.mode!=='sb'||!S.loaded){el.textContent='';return}
+  const noNet=SY.off||navigator.onLine===false,rt=S.live===false&&S.liveDown&&Date.now()-S.liveDown>15000;let t='',tip='';
+  if(noNet){t='Sin conexión'+(SY.busy?' · '+SY.busy+' cambio'+(SY.busy===1?'':'s')+' pendiente'+(SY.busy===1?'':'s'):'');tip='Puedes seguir trabajando: los cambios se guardan solos en cuanto vuelva la conexión.'}
+  else if(SY.busy){if(Date.now()-SY.since>=400)t='Guardando…'}
+  else if(rt){t='Reconectando…';tip='Recuperando la conexión en directo. Mientras tanto los datos se actualizan cada pocos segundos.'}
+  else if(SY.saved&&Date.now()-SY.saved<2500)t='Guardado ✓';
+  if(el.textContent!==t)el.textContent=t;el.title=tip}
+setInterval(()=>{if(!S.sb)return;if(S.live===false){try{const ch=S.sb.getChannels().find(c=>c.topic==='realtime:docs-live');if(ch&&ch.state==='joined')liveSet(true)}catch(e){}}syncUI();
+  if(document.visibilityState==='visible'&&(S.live===false||Date.now()-lastCatch>20000))sbCatchUp()},8000);
+window.addEventListener('offline',syncUI);window.addEventListener('online',()=>{syncUI();if(S.sb)setTimeout(()=>sbCatchUp(),500)});
+window.addEventListener('beforeunload',e=>{if(SY.busy){e.preventDefault();e.returnValue=''}});
 let SYNC=null,subOnce=false,syncing=false;function bumpSync(t){const n=t?Date.parse(t):NaN;if(!isNaN(n)&&(SYNC==null||n>SYNC))SYNC=n}
-async function sbCatchUp(){if(!S.sb||!S.loaded||syncing||SYNC==null)return;syncing=true;try{const since=new Date(SYNC-30000).toISOString();let n=0;for(let from=0;from<20000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999);if(error)break;data.forEach(r=>{setVer(r.col,r.id,r.updated_at);if(S.d[r.col]){const o=S.d[r.col].get(r.id);if(!o||JSON.stringify({...r.data,id:r.id})!==JSON.stringify(o)){S.d[r.col].set(r.id,{...r.data,id:r.id});n++}}bumpSync(r.updated_at)});if(data.length<1000)break}if(n)rerender()}catch(e){}finally{syncing=false}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sbCatchUp();reloadSide()}});window.addEventListener('online',()=>sbCatchUp());setInterval(()=>{if(document.visibilityState==='visible')sbCatchUp()},60000);
+async function sbCatchUp(){if(!S.sb||!S.loaded||syncing||SYNC==null)return;syncing=true;lastCatch=Date.now();try{const since=new Date(SYNC-30000).toISOString();let n=0;
+  for(let from=0;from<20000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999);if(error)break;
+    data.forEach(r=>{if(srvApply(r.col,r.id,r.data,r.updated_at)){n++;extOpen(r.col,r.id)}bumpSync(r.updated_at)});if(data.length<1000)break}
+  /* lo que se borró mientras esta pestaña no escuchaba */
+  if(S.role==='admin'){const {data:gone}=await S.sb.from('_docs_deleted').select('col,id,at').gt('at',since).order('at').limit(2000);
+    (gone||[]).forEach(x=>{const k=x.col+'/'+x.id,v=VER.get(k);if(S.d[x.col]&&S.d[x.col].has(x.id)&&v&&vMicro(v)<vMicro(x.at)&&!PEND.has(k)){S.d[x.col].delete(x.id);VER.delete(k);n++}bumpSync(x.at)})}
+  if(n)rerender()}catch(e){}finally{syncing=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sbCatchUp();reloadSide()}});
 async function initStore(){
   if(S.sb){S.mode='sb';await sbLoad();sbSubscribe();return}
   let db=null; // Preview only: never connect to an external store.
@@ -1776,7 +1803,7 @@ function ipName(t,a,n){const f=ipFile(t)||{};const ext=((f.name||'').match(/\.[a
 async function ipFresh(list){if(S.mode!=='sb'||!S.sb||!list.length)return list;const ids=list.map(x=>x.t.id);const {data,error}=await S.sb.from('docs').select('id,data,updated_at').eq('col','actions').in('id',ids);if(error){toast('No se pudo comprobar el estado actual: '+error.message);return []}
   const M=new Map((data||[]).map(r=>[r.id,r]));let gone=0;const out=[];list.forEach(x=>{const r=M.get(x.t.id);if(!r){gone++;return}const t={...r.data,id:r.id};S.d.actions.set(r.id,t);setVer('actions',r.id,r.updated_at,true);if(ipClosed(t)||t.variation_ref!==x.t.variation_ref){gone++;return}out.push({...x,t})});
   if(gone){toast(gone+' tarea'+(gone===1?'':'s')+' ya no estaba'+(gone===1?'':'n')+' pendiente'+(gone===1?'':'s')+' (alguien la publicó o cambió): no se descarga'+(gone===1?'':'n')+'.',8000);rerender()}return out}
-async function ipDownload(list){if(!liveOk('descargar'))return;list=await ipFresh(list);const go=list.filter(x=>ipFile(x.t));if(!go.length){if(list.length)toast('Nada que descargar: esas tareas no tienen vídeo asignado');return}let n=0,links=0;
+async function ipDownload(list){list=await ipFresh(list);const go=list.filter(x=>ipFile(x.t));if(!go.length){if(list.length)toast('Nada que descargar: esas tareas no tienen vídeo asignado');return}let n=0,links=0;
   for(const x of go){const f=ipFile(x.t);if(f.path&&S.sb){const {data}=await S.sb.storage.from(FILE_BUCKET).createSignedUrl(f.path,600,{download:x.name});if(data&&data.signedUrl){const l=h('a',{href:data.signedUrl,download:x.name,style:'display:none'});document.body.append(l);l.click();setTimeout(()=>l.remove(),0);ipMarkDl(x.t.id);n++;await new Promise(r=>setTimeout(r,700))}}
     else{links++;window.open(String(f.url).replace(/([?&])raw=1/,'$1dl=1'),'_blank','noopener');ipMarkDl(x.t.id);await new Promise(r=>setTimeout(r,700))}}
   rerender();toast(n+' vídeo'+(n===1?'':'s')+' descargado'+(n===1?'':'s')+(links?' · '+links+' abierto'+(links===1?'':'s')+' como enlace (Drive/Dropbox, no se pueden renombrar)':'')+'. Si el navegador pregunta, permite descargas múltiples.',7000)}
@@ -1789,7 +1816,7 @@ function ipPickVar(t,a){const state={v:t.variation_ref||null};const P=varPicker(
 /* asigna a cada tarea sin variación la siguiente disponible de esa cuenta (en el orden de la lista) */
 function ipAutoAssign(a,ts){let n=0;const used=new Set();ts.filter(t=>!t.variation_ref&&!isDone(t)).forEach(t=>{const v=assignable(a,ipKind(t),t.id).find(x=>!used.has(x.id));if(!v)return;used.add(v.id);saveTask({...t},a,ipKind(t),v.id,t.due||today());n++});
   rerender();toast(n?n+' variación'+(n===1?'':'es')+' asignada'+(n===1?'':'s'):'No hay variaciones Approved libres para esta cuenta',4000)}
-function ipSetStatus(t,stv,extra){if((stv==='Done'||stv==='Not Done')&&!liveOk('cambiar el estado'))return {blocked:true};const r=put('actions',t.id,{...t,...(extra||{}),status:stv});if(!(r&&r.blocked)){toast(stv==='Done'?'Publicada':stv==='Not Done'?'Marcada como Not Done':'Estado: '+stv);rerender()}return r}
+function ipSetStatus(t,stv,extra){const r=put('actions',t.id,{...t,...(extra||{}),status:stv});if(!(r&&r.blocked)){toast(stv==='Done'?'Publicada':stv==='Not Done'?'Marcada como Not Done':'Estado: '+stv);rerender()}return r}
 function ipNotDone(t,anchor){pop(anchor,[h('div',{class:'muted',style:'padding:6px 10px;font-size:12px'},'¿Por qué no se publicó?'),...IP_REASONS.map(rs=>h('div',{class:'opt',onclick:()=>{closePop();ipSetStatus(t,'Not Done',{reasoning:rs})}},chip(rs,'reasoning')||rs))])}
 function igPostView(root){const all=ipTasks();const dl=ipDl();const T=today();
   const byA=new Map();all.forEach(t=>{const a=taskAccount(t);if(!byA.has(a.id))byA.set(a.id,{a,ts:[]});byA.get(a.id).ts.push(t)});
@@ -2529,7 +2556,7 @@ function zBulkDlg(list){const L=list.filter(zEligible).sort((x,y)=>String(x.due|
     h('div',{style:'max-height:55vh;overflow:auto'},items.map(o=>o.el)),err,
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),go))))}
 function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
-async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya se está enviando'};if(S.mode==='sb'&&S.live===false){if(!quiet)liveOk('publicar con Zernio');return {ok:false,msg:'sin conexión en vivo'}}ZBUSY.add(id);rerender();let d=null,err=null,res;const say=(m,ms)=>{if(!quiet)toast(m,ms)};
+async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya se está enviando'};ZBUSY.add(id);rerender();let d=null,err=null,res;const say=(m,ms)=>{if(!quiet)toast(m,ms)};
   try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
   ZBUSY.delete(id);
   /* la función de Zernio ya ha escrito en la tarea (id del post, nota): traer esa versión antes de guardar, o el guardado chocaría con ella */
