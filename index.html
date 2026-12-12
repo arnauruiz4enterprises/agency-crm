@@ -1739,12 +1739,14 @@ function projectBlock(p,root,pv){const open=!pv.closed.has(p.id);const tasks=pro
 const onbTemplate=()=>rows('projects').find(p=>p.ptype==='Plantilla'&&/onboarding/i.test(p.name||''));
 const onbProject=m=>rows('projects').find(p=>p.ptype==='Onboarding'&&p.model===m.id);
 function makeOnbTemplate(){const id=uid();put('projects',id,{name:'Plantilla · Onboarding de modelo',ptype:'Plantilla',status:'⚫ Backlog',urgency:'🆗 Normal',description:'Checklist que se copia a cada modelo nueva. Día (+N) = días desde que empieza su onboarding.'});toast('Plantilla creada: añade las tareas y subtareas del onboarding');return id}
+/* variables de la plantilla: {{nombre}}, {{chatting}}, {{app}} (link de su app) y {{dia:N}} (fecha del Día N, p. ej. «miércoles 16/12») */
+const onbFill=(s,m,start)=>String(s).replace(/\{\{nombre\}\}/g,m.name||'').replace(/\{\{chatting\}\}/g,m.chatting||'[chatting]').replace(/\{\{app\}\}/g,appLink(m)).replace(/\{\{dia:(\d+)\}\}/g,(_,n)=>{const d=addDays(start,+n);return ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)});
 function startOnboarding(m,quiet){if(!m)return null;const ex=onbProject(m);if(ex){if(!quiet)toast(m.name+' ya tiene su proyecto de onboarding');return ex.id}
   const tpl=onbTemplate();const T=tpl?projTasks(tpl):[];const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
   const offs=T.map(t=>+t.offset).filter(n=>!isNaN(n));
   put('projects',pid,{name,ptype:'Onboarding',model:m.id,status:'🟢Active',urgency:'🆗 Normal',start:iso(start),due:offs.length?iso(addDays(start,Math.max(...offs))):null,description:tpl&&tpl.description?String(tpl.description).replace(/^Checklist que se copia[^.]*\.\s*/,''):null,template_id:tpl?tpl.id:null},true);
   const map=new Map(T.map(t=>[t.id,uid()]));
-  T.forEach(t=>{const off=t.offset===''||t.offset==null?null:+t.offset;put('tasks',map.get(t.id),{name:t.name||'',description:t.description||null,assignee:arr(t.assignee),priority:t.priority||'Medium',status:'To-Do',project_id:pid,project:name,model:m.id,parent:t.parent&&map.has(t.parent)?map.get(t.parent):null,offset:off,order:t.order??null,due:off==null||isNaN(off)?null:iso(addDays(start,off))},true)});
+  T.forEach(t=>{const off=t.offset===''||t.offset==null?null:+t.offset;put('tasks',map.get(t.id),{name:onbFill(t.name||'',m,start),description:t.description?onbFill(t.description,m,start):null,assignee:arr(t.assignee),priority:t.priority||'Medium',status:'To-Do',project_id:pid,project:name,model:m.id,parent:t.parent&&map.has(t.parent)?map.get(t.parent):null,offset:off,order:t.order??null,due:off==null||isNaN(off)?null:iso(addDays(start,off))},true)});
   if(!quiet||T.length)toast(T.length?'Onboarding de '+m.name+' creado con '+T.length+' tareas':'Onboarding de '+m.name+' creado (la plantilla está vacía)',4000);
   return pid}
 function onbPicker(anchor){const L=rows('models').filter(m=>!onbProject(m));if(!L.length)return toast('Todas las modelos ya tienen proyecto de onboarding');
