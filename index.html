@@ -278,7 +278,7 @@ body.resizing{cursor:col-resize;user-select:none}
 .dlg .f>label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);padding-top:7px}
 .dlg .f input[type=checkbox]{width:auto;margin-top:8px}
 .dlg .acts{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--page);padding:8px 14px;z-index:60;display:none;font-weight:600;max-width:90vw}
+#toast{pointer-events:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--page);padding:8px 14px;z-index:60;display:none;font-weight:600;max-width:90vw}
 
 /* plan, cards, calendar, board */
 .wrap{padding:16px;max-width:1100px}
@@ -795,7 +795,7 @@ function sbPut(c,row,opt){const p=c+'/'+row.id;const rec=sbRec(c,row);
     if(res.error){const m=String(res.error.message||'');await refetchRow(c,row.id,m.includes('POSTING_GUARD')?m.replace(/^.*POSTING_GUARD:\s*/,''):'No se pudo guardar: '+m);return false}
     const r0=Array.isArray(res.data)?res.data[0]:res.data;
     if(!r0){if(patch){if(S.d[c])S.d[c].delete(row.id);VER.delete(p);rerender();toast('No se guardó: este registro ya no existe (alguien lo borró).',7000)}return false}
-    bumpSync(r0.updated_at);if(srvApply(c,row.id,r0.data,r0.updated_at,true))rerender();return true
+    bumpSync(r0.updated_at);if(srvApply(c,row.id,r0.data,r0.updated_at,true))liveRender();return true
   }).catch(()=>{done();toast('No se pudo guardar. Vuelve a intentarlo.');refetchRow(c,row.id);return false}).finally(()=>syncBusy(-1));return S.q[p]}
 async function sbLoad(){const all=[];
   for(let from=0;from<200000;from+=1000){let q=S.sb.from('docs').select('col,id,data,updated_at');if(S.role==='model')q=q.or('col.neq.content,data->>status.not.in.(Posted,Semi-Posted,Archived,"Not Done",Template)');const {data,error}=await q.order('col').order('id').range(from,from+999);if(error){S.loaded=true;S.loadErr=error.message;rerender();return}all.push(...data);if(data.length<1000)break}
@@ -808,11 +808,15 @@ function setVer(c,id,u,force){if(!u)return;const k=c+'/'+id;const o=VER.get(k);i
 async function refetchRow(c,id,msg){try{const {data,error}=await S.sb.from('docs').select('id,data,updated_at').eq('col',c).eq('id',String(id)).maybeSingle();if(error){if(msg)toast(msg,8000);return}
   if(data)srvApply(c,id,data.data,data.updated_at,true);else{S.d[c]&&S.d[c].delete(id);VER.delete(c+'/'+id)}
   if(c==='actions'&&data){const t={...data.data,id};const v=t.variation_ref&&S.d.variations.get(t.variation_ref);if(v&&v.vstatus==='Posted'&&!isDone(t)&&!rows('actions').some(x=>x.id!==t.id&&x.variation_ref===v.id&&isDone(x)))put('variations',v.id,{...v,vstatus:'Approved',posted:null},true)}
-  rerender();if(msg)toast(msg,8000)}catch(e){}}
+  liveRender();if(msg)toast(msg,8000)}catch(e){}}
 /* estado de guardado y conexión: un texto discreto en la cabecera (Guardando… / Guardado ✓ / Sin conexión · N cambios pendientes).
    No se bloquea nada: lo que podría duplicar un post lo impide el servidor (candados de la base de datos y comprobaciones al publicar). */
 const SY={busy:0,off:false,saved:0,since:0};let liveT=null,lastCatch=0;
-const liveRender=()=>{clearTimeout(liveT);liveT=setTimeout(rerender,40)};
+/* Repintado por cambios de fondo (otra persona, automatizaciones, avisos de error): nunca interrumpe lo que estás haciendo.
+   Si tienes un desplegable abierto o estás escribiendo en una celda, espera a que termines (máx. 20 s). */
+let liveSince=0;
+function uiBusy(){if(typeof popEl!=='undefined'&&popEl)return true;const a=document.activeElement;if(!a||a===document.body)return false;const m=document.getElementById('modal');if(m&&m.contains(a))return false;if(a.id==='q'||a.type==='search')return false;return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable}
+const liveRender=()=>{clearTimeout(liveT);if(!liveSince)liveSince=Date.now();liveT=setTimeout(()=>{if(uiBusy()&&Date.now()-liveSince<20000){liveRender();return}liveSince=0;rerender()},uiBusy()?400:40)};
 function extOpen(c,id){if(S.openRec&&S.openRec.col===c&&S.openRec.id===id)setTimeout(()=>S.openRec&&S.openRec.ext(),0)}
 function syncBusy(d){if(d>0&&!SY.busy){SY.since=Date.now();setTimeout(syncUI,450)}SY.busy=Math.max(0,SY.busy+d);if(d<0&&!SY.busy){SY.saved=Date.now();setTimeout(syncUI,2600)}syncUI()}
 function syncOff(v){if(SY.off!==v){SY.off=v;syncUI()}}
@@ -835,7 +839,7 @@ async function sbCatchUp(){if(!S.sb||!S.loaded||syncing||SYNC==null)return;synci
   /* lo que se borró mientras esta pestaña no escuchaba */
   if(S.role==='admin'){const {data:gone}=await S.sb.from('_docs_deleted').select('col,id,at').gt('at',since).order('at').limit(2000);
     (gone||[]).forEach(x=>{const k=x.col+'/'+x.id,v=VER.get(k);if(S.d[x.col]&&S.d[x.col].has(x.id)&&v&&vMicro(v)<vMicro(x.at)&&!PEND.has(k)){S.d[x.col].delete(x.id);VER.delete(k);n++}bumpSync(x.at)})}
-  if(n)rerender()}catch(e){}finally{syncing=false}}
+  if(n)liveRender()}catch(e){}finally{syncing=false}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sbCatchUp();reloadSide()}});
 async function initStore(){
   if(S.sb){S.mode='sb';await sbLoad();sbSubscribe();return}
@@ -2601,7 +2605,8 @@ function zBulkDlg(list){const L=list.filter(zEligible).sort((x,y)=>String(x.due|
     h('div',{style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'},h('span',{class:'muted',style:'font-size:12px'},'Las horas están en'),tz),
     h('div',{style:'max-height:55vh;overflow:auto'},items.map(o=>o.el)),err,
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),go))))}
-function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return;put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});toast('✓ Publicado con Zernio');rerender()}
+const ZFAIL=new Map();
+async function zDone(id,url,pid){const L=S.d.actions.get(id);if(!L)return false;const ok=await put('actions',id,{...L,status:'Done',post_link:url,zernio_note:'Publicado con Zernio',...(pid?{zernio_post_id:pid}:{})});if(ok===false){ZFAIL.set(id,Date.now());return false}ZFAIL.delete(id);toast('✓ Publicado con Zernio');liveRender();return true}
 async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya se está enviando'};ZBUSY.add(id);rerender();let d=null,err=null,res;const say=(m,ms)=>{if(!quiet)toast(m,ms)};
   try{const r=await S.sb.functions.invoke('zernio',{body:{action:'post',action_id:id,...(sched||{})}});d=r.data;err=r.error}catch(e){err=e}
   ZBUSY.delete(id);
@@ -2615,13 +2620,13 @@ async function zPost(id,sched,quiet){if(ZBUSY.has(id))return {ok:false,msg:'ya s
   else{const L=S.d.actions.get(id);if(L)S.d.actions.set(id,{...L,zernio_note:d.note});res={ok:false,msg:d.note||'Zernio no pudo publicar'};say(res.msg,9000)}
   rerender();return res}
 async function zCheck(id,manual){let d=null;try{const r=await S.sb.functions.invoke('zernio',{body:{action:'check',action_id:id}});d=r.data}catch(e){}
-  if(d&&d.url){zDone(id,d.url);return 'done'}
+  if(d&&d.url){await zDone(id,d.url);return 'done'}
   if(d&&d.platform_status==='failed'){const L=S.d.actions.get(id);const note='Error Zernio: '+(d.error||'falló la publicación');
     /* falló: la tarea vuelve a To Do (sin post de Zernio) para poder reintentar; el aviso sale una vez */
     if(L){const {zernio_post_id,zernio_at,zernio_local,zernio_tz,...rest}=L;put('actions',id,{...rest,status:L.status==='Scheduled'?'To Do':L.status,zernio_note:note,zernio_try:(+L.zernio_try||0)+1})}toast(note,9000);return 'failed'}
   if(manual)toast('Todavía procesando ('+((d&&d.platform_status)||'sin estado')+'). Prueba en un minuto.');return 'wait'}
 /* programados: cuando pasa su hora, el CRM abierto (admin) comprueba en Zernio y los pasa a Done con el link */
-let zAuto=false;async function zAutoCheck(){if(zAuto||!S.sb||S.role!=='admin'||!S.loaded)return;zAuto=true;try{const L=rows('actions').filter(t=>t.status==='Scheduled'&&t.zernio_post_id&&!t.post_link&&t.zernio_at&&t.zernio_at+60000<Date.now()).slice(0,8);for(const t of L)await zCheck(t.id,false)}catch(e){}finally{zAuto=false}}
+let zAuto=false;async function zAutoCheck(){if(zAuto||!S.sb||S.role!=='admin'||!S.loaded)return;zAuto=true;try{const L=rows('actions').filter(t=>t.status==='Scheduled'&&t.zernio_post_id&&!t.post_link&&t.zernio_at&&t.zernio_at+60000<Date.now()&&!(ZFAIL.get(t.id)>Date.now()-30*60000)).slice(0,8);for(const t of L)await zCheck(t.id,false)}catch(e){}finally{zAuto=false}}
 setInterval(zAutoCheck,4*60000);setTimeout(zAutoCheck,30000);
 function zPoll(id,n){if(n>=12)return;setTimeout(async()=>{const r=await zCheck(id,false);if(r==='wait')zPoll(id,n+1)},10000)}
 function postVarPick(td,t){if(!canEdit())return;const a=(t.account_id&&S.d.accounts.get(t.account_id))||accFind(arr(t.account)[0]);if(!a)return toast('Esta tarea no tiene cuenta');const kind=kindOf(t);
