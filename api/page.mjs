@@ -171,7 +171,10 @@ export default async function handler(req) {
   const c = classify(req);
   const visit = crypto.randomUUID();
   const entry = url.searchParams.get('e') === '1' ? 'escape' : !slug ? 'root' : 'direct';
-  try {
+  // La comprobación de salud del CRM (funnel-check) no cuenta como visita ni como bot. Sin visita registrada,
+  // los botones de esa respuesta no llevan a ningún sitio (lb_go exige la visita), así que imitar este User-Agent no sirve de nada.
+  const healthCheck = /^EleveFunnelCheck\//.test(c.ua);
+  if (!healthCheck) try {
     await rpc(cfg, 'lb_visit', {
       p_key: cfg.serverKey, p_page: page.id, p_visit: visit,
       p_meta: { host, slug: page.slug, visitor: await visitorHash(cfg, c), app: c.app, device: c.device, country: c.country, bot: c.bot, entry },
