@@ -2022,7 +2022,7 @@ function delQuiet(c,id){S.d[c].delete(id);if(S.mode==='sb')S.sb.from('docs').del
 const HC_PLAT=['Instagram','YouTube','Twitter','TikTok'],HC_START='2026-11-21';
 let genSig=null;
 function genDaily(){if(S.role!=='admin'&&S.mode==='sb')return;if(!S.loaded||!S.d.actions)return;const d=today();
-  const sig=d+'|'+rows('accounts').map(a=>a.id+':'+(a.daily_posts||0)+':'+(a.daily_trial||0)+':'+a.status+':'+a.platform).join(',');if(sig===genSig)return;genSig=sig;let changed=0;
+  const sig=d+'|'+rows('accounts').map(a=>a.id+':'+(a.daily_posts||0)+':'+(a.daily_trial||0)+':'+a.status+':'+a.platform+':'+(a.verified||'')).join(',');if(sig===genSig)return;genSig=sig;let changed=0;
   rows('accounts').forEach(a=>{const active=!BAD_ACC.includes(a.status);
     [['NR',+a.daily_posts||0],['TR',a.platform==='Instagram'?(+a.daily_trial||0):0]].forEach(([kd,n])=>{if(!active)n=0;
       const mineT=rows('actions').filter(t=>t.due===d&&POST_TYPES.includes(t.action_type)&&kindOf(t)===kd&&taskAcc(t,a));
@@ -2031,8 +2031,9 @@ function genDaily(){if(S.role!=='admin'&&S.mode==='sb')return;if(!S.loaded||!S.d
       const extra=mineT.filter(t=>t.auto&&!t.variation_ref&&(t.status||'To Do')==='To Do');let over=mineT.length-n;
       for(const t of extra.reverse()){if(over<=0)break;delQuiet('actions',t.id);over--;changed++}})
     /* si la cuenta pasa a Managed By Model, quita los Health Check / Reach Update de hoy que siguen sin hacer */
+    if(a.platform==='Twitter'&&a.verified!=='Verified'){const t=S.d.actions.get('auto-'+a.id+'-'+d+'-RU');if(t&&t.auto&&(t.status||'To Do')==='To Do'){delQuiet('actions',t.id);changed++}}
     if(a.status==='Managed By Model')['HC','RU'].forEach(k=>{const t=S.d.actions.get('auto-'+a.id+'-'+d+'-'+k);if(t&&t.auto&&(t.status||'To Do')==='To Do'){delQuiet('actions',t.id);changed++}});
-    if(d>=HC_START&&active&&HC_PLAT.includes(a.platform)&&!/^Private/.test(a.status||''))[['Health Check','HC'],['Reach Update','RU']].forEach(([ty,k])=>{const id='auto-'+a.id+'-'+d+'-'+k;if(S.d.actions.has(id)||rows('actions').some(t=>t.due===d&&t.action_type===ty&&taskAcc(t,a)))return;
+    if(d>=HC_START&&active&&HC_PLAT.includes(a.platform)&&!/^Private/.test(a.status||''))[['Health Check','HC'],['Reach Update','RU']].forEach(([ty,k])=>{if(k==='RU'&&a.platform==='Twitter'&&a.verified!=='Verified')return;/* X sin verificar: no da el reach, no se apunta */const id='auto-'+a.id+'-'+d+'-'+k;if(S.d.actions.has(id)||rows('actions').some(t=>t.due===d&&t.action_type===ty&&taskAcc(t,a)))return;
       put('actions',id,{name:ty+' · '+a.name,model:a.model,account:[accLabel(a)],account_id:a.id,platform:a.platform,action_type:ty,due:d,status:'To Do',auto:true},true);changed++})});
   if(changed)rerender()}
 
