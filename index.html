@@ -1674,7 +1674,8 @@ function bulkEdit(cfg,vs){const ids=[...vs.sel];const cols=cfg.allCols.filter(c=
     h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:apply},'Aplicar')))))}
 
 /* ---------- low-content alerts ---------- */
-const BAD_ACC=['Paused & Inactive','Suspended for Appeal','Suspended Selfie Loop','Disabled','Pending','Login Issue','Verification Pending (NO USE)'];
+/* cuentas sin tareas diarias (posteo, Health Check, Reach Update). 'Managed By Model': la lleva la modelo y no tenemos acceso. */
+const BAD_ACC=['Paused & Inactive','Suspended for Appeal','Suspended Selfie Loop','Disabled','Pending','Login Issue','Verification Pending (NO USE)','Managed By Model'];
 /* variaciones con una tarea de posting en Scheduled: ya están programadas, no cuentan como contenido aprobado disponible */
 function schedVars(){const s=new Set();rows('actions').forEach(t=>{if(t.variation_ref&&t.status==='Scheduled'&&POST_TYPES.includes(t.action_type))s.add(t.variation_ref)});return s}
 /* disponible = Approved, sin programar y con vídeo propio para su cuenta (la misma regla que usa el selector de variaciones) */
@@ -2029,6 +2030,8 @@ function genDaily(){if(S.role!=='admin'&&S.mode==='sb')return;if(!S.loaded||!S.d
         put('actions',id,{name:K[0]+' · sin variación · '+a.name,model:a.model,account:[accLabel(a)],account_id:a.id,platform:a.platform,action_type:K[1],trial_reels:K[2],due:d,status:'To Do',auto:true},true);changed++}
       const extra=mineT.filter(t=>t.auto&&!t.variation_ref&&(t.status||'To Do')==='To Do');let over=mineT.length-n;
       for(const t of extra.reverse()){if(over<=0)break;delQuiet('actions',t.id);over--;changed++}})
+    /* si la cuenta pasa a Managed By Model, quita los Health Check / Reach Update de hoy que siguen sin hacer */
+    if(a.status==='Managed By Model')['HC','RU'].forEach(k=>{const t=S.d.actions.get('auto-'+a.id+'-'+d+'-'+k);if(t&&t.auto&&(t.status||'To Do')==='To Do'){delQuiet('actions',t.id);changed++}});
     if(d>=HC_START&&active&&HC_PLAT.includes(a.platform)&&!/^Private/.test(a.status||''))[['Health Check','HC'],['Reach Update','RU']].forEach(([ty,k])=>{const id='auto-'+a.id+'-'+d+'-'+k;if(S.d.actions.has(id)||rows('actions').some(t=>t.due===d&&t.action_type===ty&&taskAcc(t,a)))return;
       put('actions',id,{name:ty+' · '+a.name,model:a.model,account:[accLabel(a)],account_id:a.id,platform:a.platform,action_type:ty,due:d,status:'To Do',auto:true},true);changed++})});
   if(changed)rerender()}
