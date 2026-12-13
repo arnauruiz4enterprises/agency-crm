@@ -1119,7 +1119,7 @@ function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHo
     rows('content').forEach(r=>{if(arr(r.accounts).includes(o))put('content',r.id,{...r,accounts:sw(r.accounts)},true)});
     rows('variations').forEach(v=>{if(arr(v.accounts).includes(o))put('variations',v.id,{...v,accounts:sw(v.accounts)},true)});
     rows('actions').forEach(t=>{if(arr(t.account).includes(o))put('actions',t.id,{...t,account:sw(t.account)},true)})}
-  if(c==='models'&&row.mstatus==='Onboarding'&&(!prev||prev.mstatus!=='Onboarding')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
+  if(c==='models'&&row.mstatus==='Onboarding'&&row.tier&&row.name&&row.name!=='New creator'&&(!prev||prev.mstatus!=='Onboarding'||!prev.tier||prev.name==='New creator')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
     if(c==='variations'&&prev&&!!prev.trial_reels!==!!row.trial_reels)rows('actions').forEach(t=>{if(t.variation_ref!==row.id||!POST_TYPES.includes(t.action_type)||['Done','Posted','Not Done','Cancelled'].includes(t.status)||!!t.trial_reels===!!row.trial_reels)return;const K=KIND[row.trial_reels?'TR':'NR'];put('actions',t.id,{...t,trial_reels:!!row.trial_reels,name:String(t.name||'').replace(/^(Normal Reel|Trial Reel)/,K[0])},true)});
@@ -1704,7 +1704,7 @@ function openSearch(){const q=h('input',{id:'gsearch',placeholder:'Busca vídeos
   draw();openModal(h('div',{class:'dlg',style:'width:min(640px,100%)'},h('h2',null,'Buscar',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),q,res))}
 
 /* ---------- model project: tasks + subtasks ---------- */
-const ptCols=[C('description','Description','long',{w:260}),C('due','Due Date','date',{w:120}),C('status','Status','select',{o:'task_status',w:130}),C('priority','Priority','select',{o:'priority',w:110}),C('assignee','Task Assignee','multi',{from:()=>peopleNames(),free:1,w:220}),C('_parent','Parent Task','text',{ro:1,w:200,calc:r=>{const p=r.parent&&S.d.tasks.get(r.parent);return p?p.name:null}}),C('offset','Día (+N)','number',{w:90}),C('order','Orden','number',{w:80})];
+const ptCols=[C('description','Description','long',{w:260}),C('due','Due Date','date',{w:120}),C('status','Status','select',{o:'task_status',w:130}),C('priority','Priority','select',{o:'priority',w:110}),C('assignee','Task Assignee','multi',{from:()=>peopleNames(),free:1,w:220}),C('_parent','Parent Task','text',{ro:1,w:200,calc:r=>{const p=r.parent&&S.d.tasks.get(r.parent);return p?p.name:null}}),C('offset','Día (+N)','number',{w:90}),C('order','Orden','number',{w:80}),C('tiers','Solo Tier (plantilla)','multi',{o:'tier',w:170})];
 /* ---------- projects: proyecto → tareas → subtareas (varios niveles), plantillas y onboarding ---------- */
 const PT_MAXDEPTH=4;
 const projTasks=p=>rows('tasks').filter(t=>t.project_id===p.id||(!t.project_id&&t.project&&t.project===p.name&&(!p.model||t.model===p.model)));
@@ -1742,7 +1742,8 @@ function makeOnbTemplate(){const id=uid();put('projects',id,{name:'Plantilla · 
 /* variables de la plantilla: {{nombre}}, {{chatting}}, {{app}} (link de su app) y {{dia:N}} (fecha del Día N, p. ej. «miércoles 16/12») */
 const onbFill=(s,m,start)=>String(s).replace(/\{\{nombre\}\}/g,m.name||'').replace(/\{\{chatting\}\}/g,m.chatting||'[chatting]').replace(/\{\{app\}\}/g,appLink(m)).replace(/\{\{dia:(\d+)\}\}/g,(_,n)=>{const d=addDays(start,+n);return ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)});
 function startOnboarding(m,quiet){if(!m)return null;const ex=onbProject(m);if(ex){if(!quiet)toast(m.name+' ya tiene su proyecto de onboarding');return ex.id}
-  const tpl=onbTemplate();const T=tpl?projTasks(tpl):[];const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
+  if(!m.tier){if(!quiet)toast('Pon primero el Model Tier de '+(m.name||'la modelo')+': su onboarding depende del tier (Tier 3 = se le crea el OnlyFans)',6000);return null}
+  const tpl=onbTemplate();const T0=tpl?projTasks(tpl):[];const byT=new Map(T0.map(t=>[t.id,t]));const okT=t=>(!arr(t.tiers).length||arr(t.tiers).includes(m.tier))&&(!t.parent||!byT.has(t.parent)||okT(byT.get(t.parent)));const T=T0.filter(okT);const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
   const offs=T.map(t=>+t.offset).filter(n=>!isNaN(n));
   put('projects',pid,{name,ptype:'Onboarding',model:m.id,status:'🟢Active',urgency:'🆗 Normal',start:iso(start),due:offs.length?iso(addDays(start,Math.max(...offs))):null,description:tpl&&tpl.description?String(tpl.description).replace(/^Checklist que se copia[^.]*\.\s*/,''):null,template_id:tpl?tpl.id:null},true);
   const map=new Map(T.map(t=>[t.id,uid()]));
@@ -2886,7 +2887,7 @@ function linkPagesView(root){loadLinkStats();setTimeout(lpShareBackfill,1500);if
 
 /* ---------- board ---------- */
 const taskCfg={col:'tasks',noun:'tasks',primary:'name',global:true,cols:taskCols,newRow:()=>({name:'New task',status:'To-Do',priority:'Medium',due:iso(new Date())})};
-function boardView(tab,root){const list=rows('tasks').filter(tab.f);root.append(h('div',{class:'toolbar'},h('span',{style:'flex:1'}),h('button',{type:'button',class:'btn-acc',onclick:()=>newRecord(taskCfg)},'＋ New task')));
+function boardView(tab,root){const tplIds=new Set(rows('projects').filter(p=>p.ptype==='Plantilla').map(p=>p.id));const list=rows('tasks').filter(r=>!tplIds.has(r.project_id)).filter(tab.f);root.append(h('div',{class:'toolbar'},h('span',{style:'flex:1'}),h('button',{type:'button',class:'btn-acc',onclick:()=>newRecord(taskCfg)},'＋ New task')));
   const sts=tab.id==='done'?['Done']:['To-Do','In Progress','On Hold','Backlog'];
   root.append(h('div',{class:'board'},sts.map(s=>{const g=list.filter(r=>(r.status||'To-Do')===s).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));return h('div',{class:'bcol'},h('h3',null,chip(s,'task_status'),h('span',{class:'muted'},g.length)),g.map(r=>h('div',{class:'card',style:'border-left-color:'+(O.priority[r.priority]||'var(--accent)'),tabindex:'0',onclick:()=>recordModal(taskCfg,r,false),onkeydown:e=>{if(e.key==='Enter')recordModal(taskCfg,r,false)}},h('b',null,r.name),h('small',null,[r.project,r.due,r.assignee].filter(Boolean).join(' · ')))),g.length?null:h('div',{class:'empty',style:'padding:14px 12px'},'Nothing here.'))})),h('div',{class:'foot'},h('b',null,list.length+' tasks')))}
 
