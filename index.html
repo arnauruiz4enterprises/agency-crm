@@ -3187,7 +3187,7 @@ function copyAccess(p){const x=accPw[p.user_id];const nm=(p.display_name||'').sp
   if(p.role==='model'){const mm=p.model_id&&S.d.models.get(p.model_id);const base=mm?appLink(mm):crmLink().replace(/\/$/,'');
     txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso '+(mm?'a tu app':'al CRM')+' 👇','',base,'','Email: '+(p.email||''),pwL,'','📲 Para tenerla como app en tu móvil (4 toques): '+base+'#instalar'].join('\n')}
   else{const base=crmLink().replace(/\/$/,'');
-    txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso al CRM de '+(settings().agency||'la agencia')+' 👇','',base,'','Email: '+(p.email||''),pwL,'','Se usa desde el navegador del ordenador: entra en el enlace e inicia sesión con ese email y esa contraseña. No hay que instalar nada.'].join('\n')}
+    txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso al CRM de '+(settings().agency||window.AGENCY_NAME||'la agencia')+' 👇','',base,'','Email: '+(p.email||''),pwL,'','Se usa desde el navegador del ordenador: entra en el enlace e inicia sesión con ese email y esa contraseña. No hay que instalar nada.'].join('\n')}
   navigator.clipboard&&navigator.clipboard.writeText(txt);toast(x?'Acceso copiado (con contraseña)':'Acceso copiado (sin contraseña: no está guardada)',4000)}
 /* «Ver como»: abre en otra pestaña el CRM tal y como lo ve esa persona (con sus permisos reales), en modo vista previa */
 async function viewAs(p){const w=window.open('about:blank','_blank');if(!w){toast('El navegador ha bloqueado la pestaña nueva: permite las ventanas emergentes de esta página y vuelve a pulsar.',8000);return}
