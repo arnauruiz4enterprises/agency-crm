@@ -867,7 +867,7 @@ let lac=false;async function loadAllContent(){if(lac)return;lac=true;try{const m
 /* ---------- app state ---------- */
 const st={route:'accounts',tab:null,model:ls.get('crm:model',null),views:{},week:monday(new Date())};
 const settings=()=>S.d.settings.get('main')||{};
-const model=()=>S.d.models.get(st.model)||rows('models')[0]||null;
+const model=()=>S.role==='manager'?null:(S.d.models.get(st.model)||rows('models')[0]||null);/* el account manager no elige modelo: ve las tareas de todas */
 const mine=c=>{const m=model();return m?rows(c).filter(r=>r.model===m.id):[]};
 const accNames=()=>mine('accounts').map(a=>accLabel(a));
 const peopleNames=()=>{const L=(S.people||[]).filter(p=>p.role!=='model').map(p=>p.display_name||p.email).filter(Boolean);const me=settings().me;if(!L.length&&me)L.push(me);return [...new Set(L)].sort()};
@@ -2650,28 +2650,6 @@ function postVarPick(td,t){if(!canPost())return;const a=(t.account_id&&S.d.accou
   q.addEventListener('input',draw);draw();pop(td,[q,box]);if(typeof popEl!=='undefined'&&popEl)popEl.classList.add('wide');setTimeout(()=>q.focus(),0)}
 const P_LOOK=['_acclink','_accst','_acchl','_tags','_tests','_zern','_tier','_brand'];
 const P_COLS={post:['account','_pfp','model_name','_phone','variation_id','variation','_zpost','vertical','instructions','post_link','screenshot_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK],health:['account','_pfp','model_name','_phone','_shadow','account_health','account_status','reason_suspension','screenshot_files','status','reasoning','justification','assignee','due',...P_LOOK],reach:['account','_pfp','model_name','_phone','reach_day','reach_files','status','reasoning','justification','assignee','due','zernio_note',...P_LOOK]};
-/* Reporte del día (account manager): lo hecho hoy, lo que queda sin terminar con su motivo, y lo atrasado. Se copia y se envía. */
-function dayReportDlg(){const T=today();const state={who:isMgr()?(peopleNames()[0]||''):'',notes:''};const ta=h('textarea',{rows:16,style:'width:100%;font:12px/1.5 ui-monospace,Menlo,monospace','aria-label':'Reporte'});const warn=h('div',{class:'hint',role:'status'});
-  const mine=t=>!state.who||arr(t.assignee).includes(state.who);
-  const nm=t=>{const a=taskAccount(t);const ty=POST_TYPES.includes(t.action_type)?(t.action_type.includes('Story')?'Story':t.trial_reels?'Trial Reel':'Post'):t.action_type;const md=S.d.models.get(t.model||(a&&a.model));return ty+' · '+(md&&md.name?md.name+' · ':'')+(a?accLabel(a):(arr(t.account)[0]||'sin cuenta'))+(t.variation_id?' · '+t.variation_id:'')};
-  const build=()=>{const L=rows('actions').filter(t=>t.due===T&&mine(t));const done=L.filter(isDone),pend=L.filter(t=>!isDone(t));const from=iso(addDays(new Date(),-7));
-    const late=rows('actions').filter(t=>t.due&&t.due<T&&t.due>=from&&(t.status||'To Do')==='To Do'&&mine(t)&&taskAccount(t)&&!BAD_ACC.includes(taskAccount(t).status));
-    const byT={};done.forEach(t=>{byT[t.action_type]=(byT[t.action_type]||0)+1});
-    const ln=['📋 Reporte del día · '+T+(state.who?' · '+state.who:''),'','✅ Hechas: '+done.length+' de '+L.length+(done.length?' ('+Object.entries(byT).map(([k,n])=>n+' '+k).join(', ')+')':'')];
-    done.forEach(t=>ln.push('  • '+nm(t)+(t.post_link?' → '+t.post_link:'')));
-    ln.push('','⚠️ Sin terminar: '+pend.length);
-    pend.forEach(t=>ln.push('  • '+nm(t)+' — '+(t.status||'To Do')+' · Motivo: '+(arr(t.reasoning).join(', ')||'SIN MOTIVO')+(String(t.justification||'').trim()?' · '+String(t.justification).trim():'')));
-    if(late.length){ln.push('','⏳ Atrasadas de días anteriores (siguen en To Do): '+late.length);late.forEach(t=>ln.push('  • '+t.due+' · '+nm(t)))}
-    if(state.notes.trim())ln.push('','📝 Notas:',state.notes.trim());
-    const noWhy=pend.filter(t=>!arr(t.reasoning).length&&!String(t.justification||'').trim()).length;
-    ta.value=ln.join('\n');warn.style.color=noWhy?'var(--danger)':'';warn.textContent=noWhy?'Hay '+noWhy+' tarea'+(noWhy===1?'':'s')+' sin terminar y sin motivo. Rellena «Reason of Incomplete Task» o «Extra Information» en cada una y vuelve a abrir el reporte.':(pend.length?'Todas las tareas sin terminar tienen su motivo.':'Todo lo de hoy está hecho.')};
-  const names=[...new Set([...peopleNames(),...rows('actions').filter(t=>t.due===T).flatMap(t=>arr(t.assignee))])];
-  const sel=isMgr()?null:h('select',{'aria-label':'Persona',onchange:e=>{state.who=e.target.value;build()}},h('option',{value:''},'Todo el equipo'),names.map(n=>h('option',{value:n},n)));
-  const notes=h('textarea',{rows:2,style:'width:100%',placeholder:'Notas para el reporte (opcional): bloqueos, cuentas raras, dudas…',oninput:e=>{state.notes=e.target.value;build()}});
-  build();
-  openModal(h('div',{class:'dlg',style:'width:min(720px,100%)'},h('h2',null,'📋 Reporte del día',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),
-    sel?h('div',{class:'f'},h('label',null,'Persona'),sel):null,h('div',{class:'f'},notes),h('div',{class:'f'},ta),warn,
-    h('div',{class:'acts'},h('span'),h('span',{style:'display:flex;gap:8px'},h('button',{type:'button',onclick:closeModal},'Cerrar'),h('button',{type:'button',class:'btn-acc',onclick:()=>{try{navigator.clipboard&&navigator.clipboard.writeText(ta.value)}catch(e){}ta.select();toast('Reporte copiado: pégalo en el chat')}},'Copiar reporte')))))}
 function postSections(tab){if(tab==='suspended')return [{id:'health',label:'Health Checking',type:'Health Check',kind:'health'}];const ig=tab==='ig',st_=ig||tab==='fb',w=ig?'Reel Posting':'Posting';const L=[];const two=(id,l,type,trial,kind)=>['Zernio','Manual'].forEach(v=>L.push({id:id+'-'+v[0].toLowerCase(),label:l+' ('+v+')',type,trial,via:v,kind}));
   two('reel',w,'Post Reel',false,'post');if(ig)two('trial','Trial Reel Posting','Post Reel',true,'post');if(st_)two('story','Stories Posting','Post Story',false,'post');
   L.push({id:'health',label:'Health Checking',type:'Health Check',kind:'health'});two('reach','Reach Updating','Reach Update',null,'reach');return L}
@@ -2700,8 +2678,7 @@ function postingView(node,root){const plats=PPLAT[node.id];const secs=postSectio
       multi('Status','is any of','status',Object.keys(O.posting_status).map(x=>[x,x]),o=>chip(o[0],'posting_status')),
       multi('Model (from Accounts)','is any of','models',rows('models').map(m=>[m.id,m.name])),
       h('button',{type:'button',class:'fbtn',onclick:e=>pop(e.currentTarget,[[1,'1d'],[2,'2d'],[7,'7d'],[14,'14d'],[30,'30d'],[0,'Todas las fechas']].map(([n,l])=>h('div',{class:'opt',onclick:()=>{F.days=n;closePop();rerender()}},(F.days===n?'● ':'○ ')+l)))},h('b',null,'Due Date'),h('span',{class:'op'},F.days?'is within the past':'is'),h('b',null,F.days?F.days+'d':'any'),'▾'),
-      multi('Assignee','has any of','assignee',[...new Set([...peopleNames(),...rows('actions').flatMap(t=>arr(t.assignee))])].map(x=>[x,x])),
-      h('span',{style:'flex:1'}),h('button',{type:'button',class:'fbtn',title:'Resumen de hoy: tareas hechas, sin terminar y su motivo. Para copiar y enviar.',onclick:dayReportDlg},'📋 Reporte del día')));
+      multi('Assignee','has any of','assignee',[...new Set([...peopleNames(),...rows('actions').flatMap(t=>arr(t.assignee))])].map(x=>[x,x]))));
   root.append(bar);requestAnimationFrame(()=>{const v=$('#view');if(v&&bar.isConnected)v.style.setProperty('--tbh',bar.offsetHeight+'px')});
   secs.forEach(sc=>{const list=all.filter(t=>inSec(t,sc));const ids=new Set(list.map(t=>t.id));const el=h('section',{class:'psec',id:'ps-'+sc.id},h('h2',null,sc.label,h('small',null,list.length+' record'+(list.length===1?'':'s')),sc.via==='Zernio'&&sc.kind==='post'&&zOk()?h('button',{type:'button',class:'btn-acc',style:'margin-left:12px;padding:4px 12px;font-size:12px;vertical-align:middle',onclick:()=>zBulkDlg(list)},'▶ Publicar / programar todas'):null));root.append(el);
     const by=Object.fromEntries([...actionsCols,...P_EXTRA].map(c=>[c.k,c]));Object.assign(by,POST_OV);
@@ -3365,7 +3342,7 @@ function render(){
   if(S.loaded&&S.role!=='model')setTimeout(genDaily,0);
   if(S.loaded&&S.role==='admin'&&S.sb&&!S.scrapeBoot){S.scrapeBoot=true;setTimeout(()=>scrapeTick(),5000)}
   if(!st.keepPop&&!(popEl&&popEl.dataset.keep))closePop();const s=settings(),m=model();if(m&&st.model!==m.id){st.model=m.id}
-  $('#brandName').textContent=s.agency||'Agency';$('#logo').textContent=(s.agency||'A').slice(0,1).toUpperCase();$('#meName').textContent=(S.profile&&(S.profile.display_name||S.profile.email))||s.me||'Owner';$('#outBtn').style.display=S.sb?'':'none';if(S.profile)$('#meRole').textContent=S.role==='admin'?'Admin':isMgr()?'Account Manager':'Modelo';$('#setBtn').style.display=isMgr()?'none':'';$('#searchBtn').style.display=isMgr()?'none':'';$('#meAv').textContent=(s.me||'ME').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
+  $('#brandName').textContent=s.agency||'Agency';$('#logo').textContent=(s.agency||'A').slice(0,1).toUpperCase();$('#meName').textContent=(S.profile&&(S.profile.display_name||S.profile.email))||s.me||'Owner';$('#outBtn').style.display=S.sb?'':'none';if(S.profile)$('#meRole').textContent=S.role==='admin'?'Admin':isMgr()?'Account Manager':'Modelo';$('#setBtn').style.display=isMgr()?'none':'';$('#searchBtn').style.display=isMgr()?'none':'';$('#modelBtn').style.display=isMgr()?'none':'';$('#meAv').textContent=(s.me||'ME').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
   $('#modelName').textContent=m?m.name:'No creators';
   const lowN=(S.role==='model'||isMgr())?0:lowAccounts().length;const nav=$('#nav');nav.replaceChildren();(isMgr()?MGR_NAV:NAV).forEach(([title,keys])=>{const closed=openSec[title]===false;nav.append(h('div',{class:'sec',onclick:()=>{openSec[title]=closed;ls.set('crm:secs',openSec);render()}},title,h('span',null,closed?'▸':'▾')));if(!closed)keys.forEach(k=>{if(k==='modelapp'){rows('models').slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).forEach(x=>nav.append(h('a',{class:'nav'+(st.route==='modelapp'&&st.model===x.id?' on':''),href:'#modelapp',title:'App de '+(x.name||'la modelo'),onclick:e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();st.model=x.id;ls.set('crm:model',x.id);go('modelapp')}},h('span',null,'📱'),x.name||'Modelo')));return}if(k.includes(':')){const [r,t]=k.split(':');const NT=NAVTAB[k];const on=st.route===r&&(st.tab||(PAGES[r].tabs||[])[0]&&PAGES[r].tabs[0].id)===t;nav.append(h('a',{class:'nav'+(on?' on':''),href:'#'+r+'-'+t,onclick:e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();go(r,t)}},h('span',null,NT[0]()),NT[1]));return}
     nav.append(h('a',{class:'nav'+(st.route===k?' on':''),href:'#'+k,onclick:e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();go(k)}},PAGES[k].icon?h('span',null,PAGES[k].icon):null,PAGES[k].title,k==='pipeline'&&lowN?h('span',{class:'navbadge',title:lowN+' cuentas con menos de 2 días de contenido'},lowN):null))})});
@@ -3379,7 +3356,7 @@ function render(){
   try{paintSel()}catch(e){}if(st.acc)renderAccDrawer();else if($('#accdr'))closeAccDrawer()}
 $('#searchBtn').addEventListener('click',()=>{if(S.role!=='model'&&!isMgr())openSearch()});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&S.role!=='model'&&!isMgr()){e.preventDefault();openSearch()}});
-$('#modelBtn').addEventListener('click',e=>{const ms=rows('models');pop(e.currentTarget,[...ms.map(x=>h('div',{class:'opt',onclick:()=>{st.model=x.id;ls.set('crm:model',x.id);closePop();render()}},x.id===(model()||{}).id?'● ':'○ ',x.name)),ms.length?null:h('div',{class:'opt muted'},'No creators yet'),h('div',{class:'row'},h('button',{type:'button',class:'btn-acc',onclick:()=>{closePop();newRecord(PAGES.creators.cfg)}},'＋ Add creator'))])});
+$('#modelBtn').addEventListener('click',e=>{if(isMgr())return;const ms=rows('models');pop(e.currentTarget,[...ms.map(x=>h('div',{class:'opt',onclick:()=>{st.model=x.id;ls.set('crm:model',x.id);closePop();render()}},x.id===(model()||{}).id?'● ':'○ ',x.name)),ms.length?null:h('div',{class:'opt muted'},'No creators yet'),h('div',{class:'row'},h('button',{type:'button',class:'btn-acc',onclick:()=>{closePop();newRecord(PAGES.creators.cfg)}},'＋ Add creator'))])});
 $('#themeBtn').addEventListener('click',()=>{const t=document.body.dataset.t==='dark'?'light':'dark';document.body.dataset.t=t;ls.set('crm:theme',t)});
 $('#menuBtn').addEventListener('click',()=>document.body.classList.toggle('open'));
 $('#scrim').addEventListener('click',()=>document.body.classList.remove('open'));
