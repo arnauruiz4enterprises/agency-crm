@@ -3172,7 +3172,7 @@ function credDlg(r){let d={...((ACCSEC&&ACCSEC.get(r.id))||{})};const inputs={};
 function pwCell(p){const x=accPw[p.user_id];if(!x)return h('span',{class:'muted',title:'No guardada: se creó antes de este cambio o la persona la cambió ella misma. Usa “Nueva contraseña”.'},'— no guardada');let shown=false;const t=h('code',null,'••••••••');
   return h('span',{style:'display:inline-flex;gap:6px;align-items:center'},t,h('button',{type:'button',class:'plain','aria-label':'Mostrar u ocultar contraseña',onclick:e=>{shown=!shown;t.textContent=shown?x.password:'••••••••';e.currentTarget.textContent=shown?'🙈':'👁'}},'👁'),h('button',{type:'button',class:'plain','aria-label':'Copiar contraseña',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(x.password);toast('Contraseña copiada')}},'⧉'))}
 function copyAccess(p){const x=accPw[p.user_id];const nm=(p.display_name||'').split(' ')[0];const mm=p.role!=='admin'&&p.model_id&&S.d.models.get(p.model_id);const base=mm?appLink(mm):crmLink().replace(/\/$/,'');
-  const txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso '+(mm?'a tu app':'al CRM')+' 👇','',base+'?email='+encodeURIComponent(p.email||''),'','Email: '+(p.email||''),x?'Contraseña: '+x.password:'Contraseña: la que te pasé','','📲 Para tenerla como app en tu móvil (4 toques): '+base+'#instalar'].join('\n');
+  const txt=['Hola'+(nm?' '+nm:'')+'! Este es tu acceso '+(mm?'a tu app':'al CRM')+' 👇','',base,'','Email: '+(p.email||''),x?'Contraseña: '+x.password:'Contraseña: la que te pasé','','📲 Para tenerla como app en tu móvil (4 toques): '+base+'#instalar'].join('\n');
   navigator.clipboard&&navigator.clipboard.writeText(txt);toast(x?'Acceso copiado (con contraseña)':'Acceso copiado (sin contraseña: no está guardada)',4000)}
 function accessView(root){
   if(!S.sb){root.append(h('div',{class:'empty'},'Los accesos se gestionan en la versión publicada en Vercel.'));return}
@@ -3321,8 +3321,10 @@ function go(route,tab){closePop();if(route==='modelapp'&&st.route!=='modelapp')O
 const APP_SLUG=(()=>{const m=location.pathname.match(/^\/app\/([^/]+)/);return m?decodeURIComponent(m[1]).toLowerCase():null})();
 const slugify=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const mSlug=m=>m?(m.slug||slugify(m.name)||m.id):'';
-const appLink=m=>location.origin+'/app/'+mSlug(m);
-const crmLink=()=>location.origin+'/';
+/* dirección pública para los accesos que se mandan (Ajustes → app_domain, p. ej. elevecreators.vercel.app); si no hay, la actual */
+const pubOrigin=()=>{const d=String(settings().app_domain||'').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');return d?'https://'+d:location.origin};
+const appLink=m=>pubOrigin()+'/app/'+mSlug(m);
+const crmLink=()=>pubOrigin()+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
