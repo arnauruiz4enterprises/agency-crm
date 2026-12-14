@@ -9,7 +9,7 @@
 //                                                          (con scheduled_for 'AAAA-MM-DDTHH:mm' + timezone IANA: la programa)
 //   {action:'check', action_id}                          → estado del post enviado (link cuando ya está publicado)
 //
-// Secretos: ZERNIO_API_KEY (obligatorio). Autorización: sesión de un admin del CRM,
+// Secretos: ZERNIO_API_KEY (obligatorio). Autorización: sesión de un admin del CRM (o de un account manager, solo post/check),
 // o cabecera x-zernio-key = token temporal de la tabla _zernio_fnkey (pruebas internas, caduca).
 // La función NO marca la tarea como hecha: devuelve el link y el CRM guarda Done + Post Link
 // con su lógica normal (variación → Posted, estado de la pieza, etc.).
@@ -172,6 +172,7 @@ Deno.serve(async (req) => {
   try {
     const hk = req.headers.get("x-zernio-key") || "";
     let viaKey = false;
+    let role = "admin";
     if (hk.length >= 32) {
       // clave temporal para pruebas internas: tabla _zernio_fnkey (RLS sin políticas: solo service role)
       const { data: t } = await sb.from("_zernio_fnkey").select("token,exp").eq("token", hk).maybeSingle();
@@ -182,9 +183,12 @@ Deno.serve(async (req) => {
       const { data: u } = await sb.auth.getUser(jwt);
       if (!u || !u.user) return json({ error: "No autorizado" }, 401);
       const { data: prof } = await sb.from("profiles").select("role").eq("user_id", u.user.id).maybeSingle();
-      if (!prof || prof.role !== "admin") return json({ error: "Solo admins" }, 403);
+      if (!prof || (prof.role !== "admin" && prof.role !== "manager")) return json({ error: "Solo admins" }, 403);
+      role = prof.role;
     }
     const b = await req.json().catch(() => ({}));
+    // el account manager solo puede publicar y comprobar un post; conectar o listar cuentas es cosa del admin
+    if (role !== "admin" && b.action !== "post" && b.action !== "check") return json({ error: "Solo admins" }, 403);
     if (b.action === "accounts") {
       const r = await zf("/accounts");
       return json({ ok: r.ok, status: r.status, accounts: r.body?.accounts || r.body });
