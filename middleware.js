@@ -10,10 +10,20 @@ function crmHost(host) {
   return h.endsWith('.vercel.app') || h === 'localhost' || extra.includes(h);
 }
 
+const SITE_HOSTS = ['elevecreators.com', 'www.elevecreators.com'];
 const rewrite = (req, path) => new Response(null, { headers: { 'x-middleware-rewrite': new URL(path, req.url).toString() } });
 
 export default function middleware(req) {
   const url = new URL(req.url);
+  // Web corporativa de Eleve Creators: en sus dominios solo se sirve /web/ (nunca el CRM ni las landings)
+  const host = String(req.headers.get('host') || url.hostname).toLowerCase().replace(/:\d+$/, '');
+  if (SITE_HOSTS.includes(host)) {
+    if (host.startsWith('www.')) return Response.redirect('https://' + host.slice(4) + url.pathname + url.search, 308);
+    if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=3600' } });
+    if (url.pathname === '/' || url.pathname === '/index.html') return rewrite(req, '/web/');
+    if (url.pathname === '/web' || url.pathname === '/web/') return;
+    return Response.redirect('https://' + host + '/', 308);
+  }
   if (crmHost(req.headers.get('host') || url.hostname)) return; // CRM y previews: comportamiento normal
   const p = url.pathname;
   if (p.startsWith('/api/page') || p.startsWith('/api/go') || p.startsWith('/api/img')) return; // destino interno de las reescrituras
