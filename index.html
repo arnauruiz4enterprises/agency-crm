@@ -2029,9 +2029,11 @@ function delQuiet(c,id){S.d[c].delete(id);if(S.mode==='sb')S.sb.from('docs').del
 const HC_PLAT=['Instagram','YouTube','Twitter','TikTok'],HC_START='2026-11-21';
 let genSig=null;
 function genDaily(){const adm=S.role==='admin'||S.mode!=='sb';if(!adm&&!isMgr())return;/* el manager solo crea las tareas del día que falten; no quita ninguna */if(!S.loaded||!S.d.actions)return;const d=today();
-  const sig=d+'|'+rows('accounts').map(a=>a.id+':'+(a.daily_posts||0)+':'+(a.daily_trial||0)+':'+a.status+':'+a.platform+':'+(a.verified||'')).join(',');if(sig===genSig)return;genSig=sig;let changed=0;
+  /* nº de posts del día: si hoy se ha cambiado, hoy se mantiene lo de antes (quota_day) y lo nuevo empieza mañana */
+  const qd=(a,k,f)=>{const q=a.quota_day;return q&&q.date===d&&q[k]!=null?+q[k]||0:+a[f]||0};
+  const sig=d+'|'+rows('accounts').map(a=>a.id+':'+qd(a,'posts','daily_posts')+':'+qd(a,'trial','daily_trial')+':'+a.status+':'+a.platform+':'+(a.verified||'')).join(',');if(sig===genSig)return;genSig=sig;let changed=0;
   rows('accounts').forEach(a=>{const active=!BAD_ACC.includes(a.status);
-    [['NR',+a.daily_posts||0],['TR',a.platform==='Instagram'?(+a.daily_trial||0):0]].forEach(([kd,n])=>{if(!active)n=0;
+    [['NR',qd(a,'posts','daily_posts')],['TR',a.platform==='Instagram'?qd(a,'trial','daily_trial'):0]].forEach(([kd,n])=>{if(!active)n=0;
       const mineT=rows('actions').filter(t=>t.due===d&&POST_TYPES.includes(t.action_type)&&kindOf(t)===kd&&taskAcc(t,a));
       for(let i=mineT.length;i<n;i++){const id='auto-'+a.id+'-'+d+'-'+kd+'-'+i;if(S.d.actions.has(id))continue;const K=KIND[kd];
         put('actions',id,{name:K[0]+' · sin variación · '+a.name,model:a.model,account:[accLabel(a)],account_id:a.id,platform:a.platform,action_type:K[1],trial_reels:K[2],due:d,status:'To Do',auto:true},true);changed++}
