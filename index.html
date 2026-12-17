@@ -1537,7 +1537,9 @@ const dAdd=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return 
 function dRange(d){const T=today();if(d.p==='0')return [T,T];if(d.p==='y'){const y=dAdd(T,-1);return [y,y]}if(d.p==='7')return [dAdd(T,-6),T];if(d.p==='30')return [dAdd(T,-29),T];if(d.p==='m')return [T.slice(0,8)+'01',T];if(d.p==='pm'){const e=dAdd(T.slice(0,8)+'01',-1);return [e.slice(0,8)+'01',e]}return [d.from||null,d.to||null]}
 const dLabel=d=>({'0':'hoy',y:'ayer','7':'últimos 7 días','30':'últimos 30 días',m:'este mes',pm:'mes pasado'})[d.p]||((d.from?d.from:'…')+' → '+(d.to?d.to:'…'));
 const FILTERABLE=c=>['select','multi','text','long','url','check','date'].includes(c.t)&&(!c.calc||!!c.get);
-function filterBtn(k,col,vs,cfg){const want=vs.f[k];const isSel=col.t==='select'||col.t==='multi';
+/* filtro de cuentas: solo cuentan las de la modelo que estás viendo (una vista guardada con una cuenta de otra modelo no deja la lista vacía) */
+const accWant=(col,cfg,want)=>{if(!col||!col.acc||cfg.global||!Array.isArray(want))return want;const ok=new Set(mine('accounts').map(accLabel));return want.map(v=>{const x=accFind(v);return x?accLabel(x):v}).filter(v=>ok.has(v))};
+function filterBtn(k,col,vs,cfg){const want=accWant(col,cfg,vs.f[k]);const isSel=col.t==='select'||col.t==='multi';
   const remove=h('button',{type:'button',class:'plain',onclick:()=>{vs.filters=vs.filters.filter(x=>x!==k);delete vs.f[k];closePop();rerender()}},'Quitar filtro');
   let summary;
   if(isSel){const sel=arr(want);summary=[h('span',{class:'op'},col.t==='multi'?'has any of':'is any of'),sel.slice(0,2).map(v=>cchip(col,v)),sel.length>2?h('span',{class:'muted'},'+'+(sel.length-2)):null]}
@@ -1546,7 +1548,7 @@ function filterBtn(k,col,vs,cfg){const want=vs.f[k];const isSel=col.t==='select'
   else summary=[h('span',{class:'op'},'contains'),want&&want.c?h('b',null,'“'+want.c+'”'):null];
   return h('button',{type:'button',class:'fbtn',onclick:e=>{const a=e.currentTarget;
     if(isSel){const opts=col.acc?mine('accounts').map(accLabel):optionsFor(col,cfg);const q=h('input',{class:'search',placeholder:'Buscar…','aria-label':'Buscar opción'});const box=h('div');
-      const draw=()=>{const s=q.value.trim().toLowerCase();const sel=arr(vs.f[k]);box.replaceChildren(...opts.filter(o=>!s||String(o).toLowerCase().includes(s)).map(o=>h('label',null,h('input',{type:'checkbox',checked:sel.includes(o),onchange:ev=>{const ss=new Set(arr(vs.f[k]));ev.target.checked?ss.add(o):ss.delete(o);vs.f[k]=[...ss];soft()}}),cchip(col,o))),opts.length?'':h('div',{class:'opt muted'},'No options yet'))};
+      const draw=()=>{const s=q.value.trim().toLowerCase();const sel=arr(accWant(col,cfg,vs.f[k]));box.replaceChildren(...opts.filter(o=>!s||String(o).toLowerCase().includes(s)).map(o=>h('label',null,h('input',{type:'checkbox',checked:sel.includes(o),onchange:ev=>{const ss=new Set(arr(accWant(col,cfg,vs.f[k])));ev.target.checked?ss.add(o):ss.delete(o);vs.f[k]=[...ss];soft()}}),cchip(col,o))),opts.length?'':h('div',{class:'opt muted'},'No options yet'))};
       q.addEventListener('input',draw);draw();pop(a,[opts.length>6?q:null,box,h('div',{class:'row'},h('button',{type:'button',onclick:()=>{vs.f[k]=[];soft()}},'Clear'),remove)]);if(opts.length>6)q.focus()}
     else if(col.t==='date'){const cur=(want&&want.d)||{};const o=(lab,d)=>h('div',{class:'opt',onclick:()=>{if(!d)delete vs.f[k];else vs.f[k]={d};closePop();rerender()}},(cur.p&&d&&d.p===cur.p)||(!d&&!want)?'● ':'',lab);
       const fi=h('input',{type:'date',value:cur.from||'','aria-label':'Desde'}),ti=h('input',{type:'date',value:cur.to||'','aria-label':'Hasta'});
@@ -1570,8 +1572,8 @@ function listView(cfg,key,root){
   cfg=effCfg(cfg,key);const vs=vstate(key,cfg);cfg.cols.forEach(c=>c._c=cfg.col);const pc=C(cfg.primary,cfg.primaryLabel||(cfg.primary==='content_id'?'Content ID':'Name'),'text');const byK=Object.fromEntries([pc,...cfg.allCols].map(c=>[c.k,c]));
   let data=(cfg.global?rows(cfg.col):mine(cfg.col)).filter(cfg.scope||(()=>true));const scoped=data.length;
   const gv=(r,k)=>{const c=byK[k];return c&&c.get?c.get(r):r[k]};
-  for(const k in vs.f){const want=vs.f[k];if(!want)continue;
-    if(Array.isArray(want)){if(want.length)data=data.filter(r=>arr(gv(r,k)).some(v=>want.includes(v)))}
+  for(const k in vs.f){const want=accWant(byK[k],cfg,vs.f[k]);if(!want)continue;
+    if(Array.isArray(want)){if(want.length){if(byK[k]&&byK[k].acc){const W=new Set(want);data=data.filter(r=>arr(gv(r,k)).some(v=>{const x=accFind(v);return W.has(x?accLabel(x):v)}))}else data=data.filter(r=>arr(gv(r,k)).some(v=>want.includes(v)))}}
     else if(want.c){const q=want.c.toLowerCase();data=data.filter(r=>arr(gv(r,k)).join(' ').toLowerCase().includes(q))}
     else if(typeof want.b==='boolean')data=data.filter(r=>!!gv(r,k)===want.b)
     else if(want.d){const [lo,hi]=dRange(want.d);data=data.filter(r=>{const v=String(gv(r,k)||'').slice(0,10);return !!v&&(!lo||v>=lo)&&(!hi||v<=hi)})}}
