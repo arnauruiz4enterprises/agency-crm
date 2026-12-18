@@ -391,7 +391,7 @@ body.mview .dlg .btn-acc{color:#fff;background:linear-gradient(135deg,#db5a82,#f
 .rv-full{position:absolute;bottom:8px;right:8px;width:30px;height:30px;border-radius:8px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;cursor:pointer;z-index:3;display:flex;align-items:center;justify-content:center;padding:0}.rv-full:hover{background:rgba(0,0,0,.85)}
 .rv-rptag{color:#8a5a00;font-size:11.5px;font-weight:600}
 .th-on #modal{z-index:350}.th-on .pop{z-index:360}
-.rv-th .lb-stage{padding-bottom:8px}.rv-thtags{display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}.rv-thtags .muted{color:#fffa;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.rv-th{background:#000}.rv-th .lb-stage{padding-bottom:8px}.rv-thtags{display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}.rv-thtags .muted{color:#fffa;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .rv-thb{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;flex:none}.rv-thb.tr{background:#7c3aed;color:#fff}.rv-thb.rp{background:#fff4d6;color:#8a5a00}
 .rv-thacts{display:flex;gap:8px;justify-content:center;padding:0 14px 8px;flex-wrap:wrap}.rv-thacts button{min-width:110px;font-size:14px;padding:8px 14px;border-radius:10px;border:1px solid #fff5;background:#0006;color:#fff;cursor:pointer}
 .rv-thacts .ok{background:#1d9e75;border-color:#1d9e75;font-weight:700}.rv-thacts .no{border-color:#e5484d;color:#ffb4b4}.rv-thacts .on{background:#7c3aed;border-color:#7c3aed;font-weight:600}.rv-thacts .rp.on{background:#b7791f;border-color:#b7791f}
@@ -1826,7 +1826,7 @@ function rvTrial(r){const cur=S.d.content.get(r.id)||r;const on=!cur.trial_reels
    Crea una tarea nueva en «Instructions Added» (la modelo la ve al momento) con las mismas instrucciones, cuentas y vertical; sin rechazos ni historial. */
 function rvRepeat(ids,done){const L=ids.map(id=>S.d.content.get(id)).filter(r=>r&&r.type!=='Other Tasks');if(!L.length)return;
   const ta=h('textarea',{rows:3,style:'width:100%',placeholder:'Ej.: no dijiste la frase del gancho / grábalo con luz de día. Opcional.'});
-  const nt=L.filter(r=>!r.trial_reels).length;const tr=h('input',{type:'checkbox',id:'rp_tr',checked:nt>0});const due=h('input',{type:'date',id:'rp_due'});
+  const nt=L.filter(r=>!r.trial_reels).length;const tr=h('input',{type:'checkbox',id:'rp_tr',checked:nt>0,style:'width:18px;height:18px;margin:0;flex:none'});const due=h('input',{type:'date',id:'rp_due'});
   const ask=L.filter(r=>r.repeat_task&&S.d.content.get(r.repeat_task));const names=[...new Set(L.map(r=>(S.d.models.get(r.model)||{}).name).filter(Boolean))].join(', ')||'la modelo';
   const go=h('button',{type:'button',class:'btn-acc',onclick:()=>{const note=ta.value.trim();const made=[];const plan=[planLabel(monday(new Date()))];
     L.forEach(r0=>{const cur=S.d.content.get(r0.id)||r0;const d=dupRow(calCfg(),{...cur,type:cur.type||'Short Form'});DD_DROP.forEach(k=>delete d[k]);
@@ -1837,7 +1837,7 @@ function rvRepeat(ids,done){const L=ids.map(id=>S.d.content.get(id)).filter(r=>r
     h('p',{class:'muted',style:'margin-top:0'},'Se crea '+(L.length>1?'una tarea nueva por vídeo':'una tarea nueva')+' en «Instructions Added» con las mismas instrucciones, cuentas y vertical (Content Plan de esta semana). La modelo la ve al momento en su app con el aviso de que tiene que repetirlo. '+(L.length>1?'Estos vídeos siguen':'Este vídeo sigue')+' aquí: puedes aprobarlo y publicarlo igual.'),
     ask.length?h('div',{class:'rv-rptag',style:'margin-bottom:8px'},'Ojo: ya pediste repetir '+ask.map(r=>r.content_id).join(', ')+'. Se creará otra tarea.'):null,
     h('label',null,'Mensaje para la modelo: qué no siguió de las instrucciones (opcional)'),ta,
-    nt?h('label',{for:'rp_tr',style:'display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600'},tr,'Publicar '+(L.length>1?'estos vídeos':'este vídeo')+' como trial reel'):null,
+    nt?h('label',{for:'rp_tr',style:'display:flex;flex-direction:row;gap:8px;align-items:center;justify-content:flex-start;margin-top:12px;font-weight:600;font-size:14px;text-transform:none;letter-spacing:0;color:var(--text)'},tr,'Publicar '+(L.length>1?'estos vídeos':'este vídeo')+' como trial reel'):null,
     h('div',{class:'f',style:'margin-top:10px'},h('label',{for:'rp_due'},'Fecha límite para repetirlo (opcional)'),due),
     h('div',{class:'acts',style:'display:flex;justify-content:flex-end;gap:8px;margin-top:12px'},h('button',{type:'button',onclick:closeModal},'Cancelar'),go)));setTimeout(()=>ta.focus(),0)}
 /* Revisión a pantalla completa: pasa de vídeo en vídeo (variaciones de la tarea y luego la siguiente tarea) sin salir */
@@ -1858,7 +1858,8 @@ function rvTheater(id0,k0,wantFs){closeViewer();rvStop();const order=rvList().ma
     stage.replaceChildren(h('div',{class:'muted'},'Cargando…'));
     fileSrc(a).then(u=>{if(tok!==t||!lbox||lbox.el!==el)return;if(!u){stage.replaceChildren(h('div',{class:'muted'},'No se pudo cargar el archivo.'));return}
       const id=a.url&&!a.path&&!/dropbox/i.test(u)?driveId(u):null;
-      stage.replaceChildren(id?h('iframe',{src:'https://drive.google.com/file/d/'+id+'/preview',allow:'autoplay',title:a.name||'Vídeo'}):isVideo(a)?h('video',{src:u,controls:true,autoplay:true,playsinline:true,controlsList:'nofullscreen',disablePictureInPicture:true}):h('img',{src:u,alt:a.name||''}))})};
+      stage.replaceChildren(id?h('iframe',{src:'https://drive.google.com/file/d/'+id+'/preview',allow:'autoplay',title:a.name||'Vídeo'}):isVideo(a)?thVid(u):h('img',{src:u,alt:a.name||''}))})};
+  const thVid=u=>{const v=h('video',{src:u,controls:true,autoplay:true,playsinline:true,controlsList:'nofullscreen',disablePictureInPicture:true,ondblclick:e=>{e.preventDefault();isFs()?fsOff():fsOn()}});v.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement===v){const f=document.exitFullscreen;if(f)f.call(document).then(()=>fsOn()).catch(()=>{})}});return v};
   const step=d=>{const L=live();const i=L.indexOf(cur);if(i<0)return show();const n=Math.max(1,anyFiles(S.d.content.get(cur)).length);
     if(d>0){if(k+1<n)k++;else if(i+1<L.length){cur=L[i+1];k=0}else return toast('Es el último vídeo')}
     else{if(k>0)k--;else if(i>0){cur=L[i-1];k=Math.max(0,anyFiles(S.d.content.get(cur)).length-1)}else return toast('Es el primer vídeo')}show()};
