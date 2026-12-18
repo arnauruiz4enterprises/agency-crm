@@ -1133,6 +1133,7 @@ function afterPut(c,row,prev){if(inHook||S.role==='model'||!S.loaded)return;inHo
     rows('variations').forEach(v=>{if(arr(v.accounts).includes(o))put('variations',v.id,{...v,accounts:sw(v.accounts)},true)});
     rows('actions').forEach(t=>{if(arr(t.account).includes(o))put('actions',t.id,{...t,account:sw(t.account)},true)})}
   if(c==='models'&&row.mstatus==='Onboarding'&&row.tier&&row.name&&row.name!=='New creator'&&(!prev||prev.mstatus!=='Onboarding'||!prev.tier||prev.name==='New creator')&&onbTemplate()&&!onbProject(row))setTimeout(()=>startOnboarding(S.d.models.get(row.id)||row,true),0);
+  if(c==='tasks'&&row.project_id&&row.status==='Done'&&(!prev||prev.status!=='Done')){const pj=S.d.projects.get(row.project_id);if(pj&&pj.ptype==='Onboarding')setTimeout(()=>onbSync(pj),0)}
   if(c==='variations'&&(!prev||prev.vstatus!==row.vstatus))contentAutoStatus(row.content_ref,row.content_id);
     /* si en Pipeline se marca/desmarca Trial Reels en una variación ya asignada, su tarea de posting abierta cambia de tipo con ella (Reel ⇄ Trial) */
     if(c==='variations'&&prev&&!!prev.trial_reels!==!!row.trial_reels)rows('actions').forEach(t=>{if(t.variation_ref!==row.id||!POST_TYPES.includes(t.action_type)||['Done','Posted','Not Done','Cancelled'].includes(t.status)||!!t.trial_reels===!!row.trial_reels)return;const K=KIND[row.trial_reels?'TR':'NR'];put('actions',t.id,{...t,trial_reels:!!row.trial_reels,name:String(t.name||'').replace(/^(Normal Reel|Trial Reel)/,K[0])},true)});
@@ -1742,7 +1743,7 @@ function projectBlock(p,root,pv){const open=!pv.closed.has(p.id);const tasks=pro
   const plv=h('div',{class:'lv',style:'--cols:340px '+projCols.map(c=>(c.w||140)+'px').join(' ')});
   plv.append(h('div',{class:'lhead'},h('div',null,'Project'),projCols.map(c=>h('div',null,c.l))));
   plv.append(h('div',{class:'lrow prow'},h('div',{class:'t'},h('span',{class:'nm'},h('button',{type:'button',class:'tw','aria-label':open?'Plegar tareas':'Desplegar tareas','aria-expanded':String(open),onclick:()=>{open?pv.closed.add(p.id):pv.closed.delete(p.id);rerender()}},open?'▾':'▸'),h('span',null,p.name||'(sin nombre)'),progChip(done,tasks.length)),h('button',{type:'button','aria-label':'Abrir proyecto',onclick:()=>recordModal(pcfg,p,false)},'⤢')),projCols.map(c=>cell(c,p,pcfg))));
-  root.append(plv);if(!open)return;
+  root.append(plv);if(p.ptype==='Onboarding')root.append(onbBar(p));if(!open)return;
   const vis=t=>!pv.hideDone||t.status!=='Done';const ids=new Set(tasks.map(t=>t.id));
   const tlv=h('div',{class:'lv tree',style:'--cols:380px '+ptCols.map(c=>(c.w||140)+'px').join(' ')});
   tlv.append(h('div',{class:'lhead'},h('div',null,'Task Name · '+tasks.filter(vis).length),ptCols.map(c=>h('div',null,c.l))));
@@ -1765,7 +1766,7 @@ function makeOnbTemplate(){const id=uid();put('projects',id,{name:'Plantilla · 
 const onbFill=(s,m,start)=>String(s).replace(/\{\{nombre\}\}/g,m.name||'').replace(/\{\{chatting\}\}/g,m.chatting||'[chatting]').replace(/\{\{app\}\}/g,appLink(m)).replace(/\{\{slug\}\}/g,mSlug(m)).replace(/\{\{dia:(\d+)\}\}/g,(_,n)=>{const d=addDays(start,+n);return ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)});
 function startOnboarding(m,quiet){if(!m)return null;const ex=onbProject(m);if(ex){if(!quiet)toast(m.name+' ya tiene su proyecto de onboarding');return ex.id}
   if(!m.tier){if(!quiet)toast('Pon primero el Model Tier de '+(m.name||'la modelo')+': su onboarding depende del tier (Tier 3 = se le crea el OnlyFans)',6000);return null}
-  const tpl=onbTemplate();const T0=tpl?projTasks(tpl):[];const byT=new Map(T0.map(t=>[t.id,t]));const okT=t=>(!arr(t.tiers).length||arr(t.tiers).includes(m.tier))&&(!t.parent||!byT.has(t.parent)||okT(byT.get(t.parent)));const T=T0.filter(okT);const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
+  const tpl=onbTemplate();const T0=tpl?projTasks(tpl):[];const byT=new Map(T0.map(t=>[t.id,t]));const okT=t=>!t.pack&&(!arr(t.tiers).length||arr(t.tiers).includes(m.tier))&&(!t.parent||!byT.has(t.parent)||okT(byT.get(t.parent)));const T=T0.filter(okT);const start=new Date();const pid=uid();const name='Onboarding · '+(m.name||'');
   const offs=T.map(t=>+t.offset).filter(n=>!isNaN(n));
   put('projects',pid,{name,ptype:'Onboarding',model:m.id,status:'🟢Active',urgency:'🆗 Normal',start:iso(start),due:offs.length?iso(addDays(start,Math.max(...offs))):null,description:tpl&&tpl.description?String(tpl.description).replace(/^Checklist que se copia[^.]*\.\s*/,''):null,template_id:tpl?tpl.id:null},true);
   const map=new Map(T.map(t=>[t.id,uid()]));
@@ -1776,6 +1777,50 @@ function onbPicker(anchor){const L=rows('models').filter(m=>!onbProject(m));if(!
   openModal(h('div',{class:'dlg',style:'width:min(420px,100%)'},h('h2',null,'Iniciar onboarding'),h('p',{class:'muted'},onbTemplate()?'Se crea «Onboarding · <modelo>» copiando la plantilla, con las fechas contadas desde hoy.':'Todavía no hay plantilla: se creará el proyecto vacío.'),
     h('div',{style:'display:flex;flex-direction:column;gap:6px;margin-top:8px'},L.map(m=>h('button',{type:'button',class:'btn',onclick:()=>{closeModal();startOnboarding(m)}},(m.name||'')+(m.mstatus?' · '+m.mstatus:'')))),
     h('div',{class:'actions'},h('button',{type:'button',onclick:closeModal},'Cancelar'))))}
+/* ---------- onboarding automático ----------
+   «📁 Carpetas y bulk»: crea «NN · Nombre» en Active Models (Drive de Arnau, vía la función onb-drive → Apps Script),
+   guarda el link en la ficha y publica en su app la tarea de Contenido bulk con su carpeta.
+   «🎬 Scripts y audios» (paquete opcional, modelos de Víctor): Guión #1, Guión #2 y audios en su app + sus tareas de seguimiento.
+   Plantillas de esas tareas: settings → onb_content. Se marcan solas: Carpetas, Datos legales y Formulario de modelo;
+   con todas las tareas hechas, el proyecto se cierra y la modelo pasa a Active. */
+const onbCfg=()=>S.d.settings.get('onb_content')||{};
+const onbBusy=new Set();
+const onbMail=m=>{const x=String(m.notes||'').match(/[\w.+-]+@[\w-]+\.[\w.-]+/);return x?x[0]:null};
+const onbContent=(m,key)=>rows('content').find(r=>r.model===m.id&&r.onb_key===key);
+const onbStart=p=>p.start?new Date(p.start+'T12:00'):new Date();
+function onbDue(p,off){let d=addDays(onbStart(p),+off||0);const t=new Date();t.setHours(0,0,0,0);if(d<t)d=addDays(new Date(),1);return iso(d)}
+async function onbRun(p,pack){const m=S.d.models.get(p.model);if(!m)return toast('Este proyecto no tiene modelo');
+  const cfg=onbCfg();const items=arr(cfg.items).filter(i=>i.pack===pack);if(!items.length)return toast('Faltan las plantillas del onboarding (settings → onb_content)',6000);
+  const key=p.id+':'+pack;if(onbBusy.has(key))return;onbBusy.add(key);rerender();
+  try{const paths=[...new Set([...arr((cfg.paths||{})[pack]),...items.map(i=>i.drive).filter(Boolean)])];
+    const {data,error}=await S.sb.functions.invoke('onb-drive',{body:{action:'folders',model_id:m.id,email:onbMail(m),paths}});
+    let msg=error?(error.message||String(error)):data&&data.error;if(error&&error.context&&error.context.json)try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}
+    if(msg)throw new Error(msg);
+    const P=data.paths||{};const cur=S.d.models.get(m.id)||m;put('models',m.id,{...cur,folder_num:data.folder_num,drive:data.folder.url},true);
+    const made=[];items.forEach(it=>{if(onbContent(m,it.key))return;const sid=nextNum(m.id,it.type);
+      const d={id:uid(),model:m.id,sid,content_id:(m.name||'')+'-'+it.type+'-'+sid,type:it.type,status:'Instructions Added',vertical:it.vertical||null,concept:it.concept,instructions:it.instructions||'',notes:it.notes||null,
+        model_tags:arr(it.model_tags),tags:[],accounts:[],content_plan:[],due_date:onbDue(p,it.off),raw_drive:it.drive&&P[it.drive]?P[it.drive].url:null,shots:1,trial_reels:false,onb_key:it.key,onb_project:p.id,created_by:'onboarding'};
+      put('content',d.id,d,true);made.push(it.concept)});
+    if(pack!=='bulk'&&!projTasks(p).some(t=>t.pack===pack)){const tpl=onbTemplate();const T0=tpl?projTasks(tpl):[];const T=T0.filter(t=>t.pack===pack&&(!arr(t.tiers).length||arr(t.tiers).includes(m.tier)));const start=onbStart(p);const map=new Map(T.map(t=>[t.id,uid()]));
+      T.forEach(t=>{const off=t.offset===''||t.offset==null?null:+t.offset;put('tasks',map.get(t.id),{name:onbFill(t.name||'',m,start),description:t.description?onbFill(t.description,m,start):null,assignee:arr(t.assignee),priority:t.priority||'Medium',status:'To-Do',project_id:p.id,project:p.name,model:m.id,parent:t.parent&&map.has(t.parent)?map.get(t.parent):null,offset:off,order:t.order??null,due:off==null||isNaN(off)?null:iso(addDays(start,off)),pack},true)})}
+    setTimeout(()=>onbSync(p),0);
+    toast((made.length?'Publicado en la app de '+m.name+': '+made.join(', ')+'. ':'')+'Carpeta «'+(data.folder&&data.folder.name||'')+'» lista en Active Models.',6000)}
+  catch(e){toast('No se pudo crear: '+(e.message||e),8000)}
+  finally{onbBusy.delete(key);rerender()}}
+function onbSync(p){p=S.d.projects.get(p.id)||p;if(!p||p.ptype!=='Onboarding'||p.status==='✅ Completed'||S.role==='model'||!S.loaded)return;const m=S.d.models.get(p.model);if(!m)return;const T=projTasks(p);
+  const mark=(re,ok)=>{if(ok)T.filter(t=>re.test(t.name||'')&&t.status!=='Done').forEach(t=>put('tasks',t.id,{...t,status:'Done',completed:todayIso()},true))};
+  mark(/^datos legales recibidos/i,!!m.form_legal);mark(/^formulario de modelo recibido/i,!!m.form_chatting);mark(/^carpetas de drive/i,!!onbContent(m,'bulk'));
+  const T2=projTasks(p);if(T2.length&&T2.every(t=>t.status==='Done')){put('projects',p.id,{...p,status:'✅ Completed'},true);const mm=S.d.models.get(m.id)||m;if(mm.mstatus==='Onboarding')put('models',mm.id,{...mm,mstatus:'Active'},true);toast('Onboarding de '+m.name+' completado: pasa a Active',6000)}
+  rerender()}
+let onbSyncT=null;
+function onbBar(p){const m=S.d.models.get(p.model);if(!m||S.role==='model')return null;clearTimeout(onbSyncT);onbSyncT=setTimeout(()=>rows('projects').filter(x=>x.ptype==='Onboarding'&&x.status!=='✅ Completed').forEach(x=>{const mm=S.d.models.get(x.model);if(!mm)return;const T=projTasks(x);const need=(T.length&&T.every(t=>t.status==='Done'))||T.some(t=>t.status!=='Done'&&((/^datos legales recibidos/i.test(t.name||'')&&mm.form_legal)||(/^formulario de modelo recibido/i.test(t.name||'')&&mm.form_chatting)||(/^carpetas de drive/i.test(t.name||'')&&onbContent(mm,'bulk'))));if(need)onbSync(x)}),300);
+  const bulk=onbContent(m,'bulk');const scr=onbContent(m,'guion1')||projTasks(p).some(t=>t.pack==='scripts');const busy=k=>onbBusy.has(p.id+':'+k);
+  return h('div',{class:'toolbar',style:'margin:6px 0 12px;gap:8px;flex-wrap:wrap;align-items:center'},
+    bulk?h('span',{class:'muted'},'📁 Carpeta y bulk ✓',m.drive?[' · ',h('a',{href:m.drive,target:'_blank',rel:'noopener'},'Abrir carpeta')]:null)
+      :h('button',{type:'button',class:'btn-acc',disabled:busy('bulk'),title:'Crea su carpeta en Active Models y publica en su app la tarea de Contenido bulk',onclick:()=>onbRun(p,'bulk')},busy('bulk')?'Creando carpeta…':'📁 Carpetas y bulk'),
+    scr?h('span',{class:'muted'},'🎬 Scripts y audios ✓')
+      :h('button',{type:'button',disabled:busy('scripts'),title:'Solo para las modelos de Víctor: publica en su app el Guión #1, el Guión #2 y los audios, y añade sus tareas a este onboarding',onclick:()=>{if(confirm('¿Añadir los scripts y audios a '+m.name+'? Se publican en su app (Guión #1, Guión #2 y audios).'))onbRun(p,'scripts')}},busy('scripts')?'Creando…':'🎬 Scripts y audios'),
+    m.drive&&!bulk?h('a',{href:m.drive,target:'_blank',rel:'noopener',class:'muted'},'Carpeta'):null)}
 function projToolbar(pv,extra){return h('div',{class:'toolbar'},extra||null,h('label',{style:'display:flex;gap:6px;align-items:center'},h('input',{type:'checkbox',checked:pv.hideDone,style:'width:auto',onchange:e=>{pv.hideDone=e.target.checked;rerender()}}),'Ocultar tareas hechas'),h('span',{style:'flex:1'}))}
 function projectTree(m,root){const pv=st.ptree||(st.ptree={closed:new Set(),hideDone:false,type:'',showDone:false});
   const pcfg={col:'projects',noun:'projects',primary:'name',global:true,cols:projCols};
