@@ -42,6 +42,7 @@ html,body{height:100%;margin:0}
 body{background:var(--page);color:var(--text);font:13px/1.45 var(--font);display:flex;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:1px solid var(--border);padding:6px 10px;color:var(--text)}
+a.va-link{display:inline-block;border:1px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text);text-decoration:none;line-height:normal}a.va-link:hover{border-color:var(--accent)}
 button:where(:not(.ma *)):hover{background:var(--hover)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 a{color:var(--accent);text-decoration:none;word-break:break-all}
@@ -3360,7 +3361,7 @@ function accessView(root){
     body.append(h('tr',null,h('td',null,p.email||'—',isMe?h('span',{class:'muted'},' (tú)'):null),h('td',null,nm),h('td',null,isMe?h('span',{class:'muted'},'—'):pwCell(p)),h('td',null,team?role:mod),
       h('td',null,h('button',{type:'button',class:'btn-acc',onclick:save},'Guardar'),' ',isMe?null:h('button',{type:'button',title:'Poner una contraseña nueva a esta persona',onclick:()=>setPwDlg(p)},'🔑 Nueva contraseña'),' ',
         h('button',{type:'button',title:team?'Copia un mensaje con el enlace del CRM y sus datos de acceso (sin nada de apps)':'Copia un mensaje con el enlace de su app, sus datos de acceso y la guía para instalarla en el móvil',onclick:()=>copyAccess(p)},'🔗 Copiar acceso'),' ',
-        isMe||p.role==='admin'?null:h('button',{type:'button',title:'Abre en otra pestaña el CRM tal y como lo ve esta persona, con sus permisos reales. Es una vista previa: no se guarda nada.',onclick:()=>viewAs(p)},'👁 Ver como'),' ',
+        isMe||p.role==='admin'||!p.user_id?null:h('a',{href:'/?viewas='+encodeURIComponent(p.user_id),target:'_blank',rel:'noopener',class:'va-link',title:'Abre en otra pestaña el CRM tal y como lo ve esta persona, con sus permisos reales. Es una vista previa: no se guarda nada.'},'👁 Ver como'),' ',
         isMe?null:h('button',{type:'button',class:'plain',title:team?'Mover este acceso a Modelos':'Mover este acceso a Equipo',onclick:move},'⇄'))))});
   root.append(h('div',{class:'wrap',style:'max-width:none'},
     h('div',{class:'toolbar',style:'border:none;padding:0 0 10px;gap:8px'},team?h('button',{type:'button',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(crmLink());toast('Link del CRM copiado')}},'🔗 Copiar link del CRM'):rows('models').map(m=>h('button',{type:'button',title:'Solo abre la app de '+m.name+'. Una modelo solo puede entrar en la suya; tú puedes abrir cualquiera.',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(appLink(m));toast('Link de la app de '+m.name+' copiado')}},'📱 App de '+m.name))),
@@ -3593,8 +3594,16 @@ async function startSession(session){if(starting||S.user)return;starting=true;
 async function boot(){
   if(!window.SB_URL){parseHash();render();initStore();return}
   if(!window.supabase||!window.supabase.createClient){document.body.replaceChildren(h('div',{class:'empty',style:'margin:auto'},'No se pudo cargar la conexión con la base de datos. Revisa tu conexión y recarga la página.'));return}
-  if(new URLSearchParams(location.search).has('viewas')){let hd=null;try{hd=JSON.parse(localStorage.getItem('crm:viewas')||'null');localStorage.removeItem('crm:viewas')}catch(e){}
-    const stop=(t,x)=>{const a=$('#auth');a.classList.add('on');a.replaceChildren(h('div',{class:'auth-card'},h('div',{class:'auth-box'},h('b',{style:'font-size:15px'},t),h('p',{class:'muted',style:'margin:4px 0 10px'},x),h('button',{type:'button',onclick:vaClose},'Cerrar'))))};
+  if(new URLSearchParams(location.search).has('viewas')){let hd=null;const vq=new URLSearchParams(location.search).get('viewas')||'';
+    const stop=(t,x,noBtn)=>{const a=$('#auth');a.classList.add('on');a.replaceChildren(h('div',{class:'auth-card'},h('div',{class:'auth-box'},h('b',{style:'font-size:15px'},t),h('p',{class:'muted',style:'margin:4px 0 10px'},x),noBtn?null:h('button',{type:'button',onclick:vaClose},'Cerrar'))))};
+    /* enlace normal (no ventana emergente): esta pestaña pide el acceso de vista previa con tu sesión de admin */
+    if(vq&&vq!=='1'){stop('Abriendo la vista previa…','Un momento.',true);const adm=window.supabase.createClient(window.SB_URL,window.SB_KEY);const ss=await adm.auth.getSession().catch(()=>null);
+      if(!ss||!ss.data||!ss.data.session){stop('Primero inicia sesión','Entra en el CRM con tu cuenta de admin y vuelve a pulsar Accesos → 👁 Ver como.');return}
+      let d=null,err=null;try{const r=await adm.functions.invoke('view-as',{body:{user_id:vq}});d=r.data;err=r.error;if(err&&err.context&&typeof err.context.json==='function'){try{d=await err.context.json()}catch(e){}}}catch(e){err=e}
+      try{adm.auth.stopAutoRefresh()}catch(e){}
+      if(!d||!d.token_hash){stop('No se pudo abrir la vista previa',(d&&d.error)||(err&&err.message)||'Vuelve a intentarlo desde Accesos.');return}
+      hd={th:d.token_hash,name:d.name,role:d.role,ts:Date.now()}}
+    else{try{hd=JSON.parse(localStorage.getItem('crm:viewas')||'null');localStorage.removeItem('crm:viewas')}catch(e){}}
     if(!hd||!hd.th||Date.now()-hd.ts>90000){stop('Vista previa cerrada','Esta pestaña era una vista previa de otra persona y ya no es válida (no sobrevive a recargar). Ábrela otra vez desde Accesos → 👁 Ver como.');return}
     const c=window.supabase.createClient(window.SB_URL,window.SB_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'crm-viewas'}});
     let r=await c.auth.verifyOtp({token_hash:hd.th,type:'magiclink'});if(r.error)r=await c.auth.verifyOtp({token_hash:hd.th,type:'email'});
