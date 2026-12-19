@@ -1382,7 +1382,8 @@ function filesPop(td,col,row,cfg){closeFilesPop();closePop();if(typeof closeLong
   filesEl={el,out,key,td};setTimeout(()=>{document.addEventListener('mousedown',out,true);document.addEventListener('keydown',key,true)},0);const f=el.querySelector('.fed-dots,.fed-add');f&&f.focus()}
 let longEl=null;
 function closeLong(save){if(!longEl)return;const L=longEl;longEl=null;document.removeEventListener('mousedown',L.out,true);L.el.remove();st.editRow=null;document.querySelectorAll('.lrow.editing').forEach(x=>x.classList.remove('editing'));
-  if(save){const v=L.ta.value;const cur=S.d[L.col].get(L.id);if(cur&&(cur[L.k]||'')!==v)return patch(L.col,L.id,{[L.k]:v===''?null:v})}rerender()}
+  /* solo guarda si TÚ has cambiado el texto en el editor: si no, un cambio que llega de otro sitio mientras está abierto no se pisa con la versión vieja */
+  if(save){const v=L.ta.value;const cur=S.d[L.col].get(L.id);if(v!==L.init&&cur&&(cur[L.k]||'')!==v)return patch(L.col,L.id,{[L.k]:v===''?null:v})}rerender()}
 /* texto largo de solo lectura (p. ej. Instructions en Posting): doble clic = verlo entero, con aviso de POST DESCRIPTION y acceso a la tarea de contenido */
 function postDescOf(ins){const L=String(ins||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p)>/gi,'\n').replace(/<[^>]+>/g,'').split('\n');const isHead=l=>/^\s*\*\*/.test(l)||/^\s*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ·:|-]{3,}$/.test(l.trim());
   for(let i=0;i<L.length;i++){if(!/POST[\s*]*DESCRIPTION/i.test(L[i]))continue;const out=[];const rest=L[i].replace(/^.*?POST[\s*]*DESCRIPTION[\s*|:]*/i,'').trim();if(rest)out.push(rest);for(let j=i+1;j<L.length&&!isHead(L[j]);j++)out.push(L[j]);const t=out.join('\n').replace(/\*\*/g,'').trim();if(t)return t}return ''}
@@ -1398,7 +1399,7 @@ function longPop(td,col,row,cfg){closeLong(true);closePop();const R=richEditor(r
   const el=h('div',{class:'pop longpop',role:'dialog','aria-label':'Editar '+col.l},
     h('div',{class:'lp-head'},h('b',null,row[cfg.primary]||'Registro'),h('span',{class:'muted'},' · '+col.l),h('span',{style:'flex:1'}),h('span',{class:'muted',style:'font-size:11px'},'Ctrl+Enter guarda · Esc cancela'),h('button',{type:'button',onclick:()=>closeLong(false)},'Cancelar'),h('button',{type:'button',class:'btn-acc',onclick:()=>closeLong(true)},'Guardar')),R.el);
   document.body.append(el);const r=td.getBoundingClientRect();const w=Math.min(900,innerWidth-16);el.style.width=w+'px';el.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const ht=el.offsetHeight;el.style.top=(r.bottom+ht+8>innerHeight?Math.max(8,Math.min(r.top-ht-4,innerHeight-ht-8)):r.bottom+4)+'px';if(r.top-ht-4<8&&r.bottom+ht+8>innerHeight)el.style.top=Math.max(8,innerHeight-ht-8)+'px';
-  const out=e=>{if(longEl&&!longEl.el.contains(e.target))closeLong(true)};longEl={el,ta:{get value(){return R.get()}},out,col:cfg.col,id:row.id,k:col.k};setTimeout(()=>document.addEventListener('mousedown',out,true),0);
+  const out=e=>{if(longEl&&!longEl.el.contains(e.target))closeLong(true)};longEl={el,ta:{get value(){return R.get()}},init:R.get(),out,col:cfg.col,id:row.id,k:col.k};setTimeout(()=>document.addEventListener('mousedown',out,true),0);
   R.ed.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeLong(false)}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();closeLong(true)}});
   st.editRow=row.id;const rw=td.closest('.lrow');if(rw)rw.classList.add('editing');R.ed.focus();const x=getSelection();x.selectAllChildren(R.ed);x.collapseToEnd()}
 
