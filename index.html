@@ -3170,10 +3170,11 @@ function modelApp(v){
     {const rb=repBox(r);if(rb)w.append(rb)}
     if(toFix(r))w.append(h('div',{class:'ma-box ma-reject',role:'note'},h('div',{class:'ma-k',style:'color:#b3261e'},'↻ Tu agencia pide corregir esta tarea'),r.reject_reason?richNode(r.reject_reason,'ma-instr'):h('div',{class:'ma-instr'},'Revisa los archivos marcados para repetir.'),h('div',{class:'ma-fsub',style:'margin-top:6px'},arr(r.raw_files).some(a=>a&&a.redo)?'Quita los archivos marcados, sube los nuevos y vuelve a tocar “Hecho”.':'Quita con × la toma que esté mal, sube la nueva y vuelve a tocar “Hecho”.')));
     w.append(h('div',{class:'ma-box'},h('div',{class:'ma-k'},'📄 Instrucciones'),richNode(r.instructions||'Sin instrucciones todavía.','ma-instr')));
-    if(ofDrive(r))w.append(h('div',{class:'ma-box ma-drive'},h('div',{class:'ma-k'},'📁 Drive de esta tarea'),h('div',{style:'font-size:13px;color:var(--ma-sub);margin:2px 0 10px'},'Puedes subir los archivos directamente a esta carpeta de Drive, o adjuntarlos aquí abajo como siempre. Si los subes al Drive, luego toca “Hecho”.'),h('a',{class:'ma-btn',href:r.raw_drive.trim(),target:'_blank',rel:'noopener'},'Abrir carpeta de Drive ↗')));
+    if(ofDrive(r))w.append(h('div',{class:'ma-box ma-drive'},h('div',{class:'ma-k'},'📁 Drive de esta tarea'),h('div',{style:'font-size:13px;color:var(--ma-sub);margin:2px 0 10px'},'Sube los archivos de esta tarea a esta carpeta de Drive (no se adjuntan aquí). Cuando los hayas subido, toca “Hecho” arriba.'),h('a',{class:'ma-btn',href:r.raw_drive.trim(),target:'_blank',rel:'noopener'},'Abrir carpeta de Drive ↗')));
     w.append(h('div',{class:'ma-box'},h('div',{class:'ma-info'},kv('Número de archivos',r.shots),kv('Número de repeticiones',reqOf(r).reps),kv('Archivos a subir',reqOf(r).files),kv('Due date',d))));
     const rb=refBox(r);if(rb)w.append(rb);
-    w.append(maUploadBox(r,m));
+    /* con carpeta de Drive, la tarea se entrega solo por Drive: no se ofrece adjuntar (salvo que ya hubiera archivos adjuntos) */
+    if(!ofDrive(r)||rawState(r).n)w.append(maUploadBox(r,m));
   }else if(ma.screen==='tutorials'){
     const tut=rows('tutorials').sort((a,b)=>(+a.order||0)-(+b.order||0));
     root.append(top(back(()=>maNav({screen:'home'})),'Tutoriales'),w);w.append(h('div',{style:'height:14px'}));
