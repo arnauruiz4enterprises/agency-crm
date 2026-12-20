@@ -1801,7 +1801,7 @@ async function onbRun(p,pack){const m=S.d.models.get(p.model);if(!m)return toast
     if(msg)throw new Error(msg);
     const P=data.paths||{};const cur=S.d.models.get(m.id)||m;put('models',m.id,{...cur,folder_num:data.folder_num,drive:data.folder.url},true);
     const made=[];items.forEach(it=>{if(onbContent(m,it.key))return;const sid=nextNum(m.id,it.type);
-      const d={id:uid(),model:m.id,sid,content_id:(m.name||'')+'-'+it.type+'-'+sid,type:it.type,status:'Instructions Added',vertical:it.vertical||null,concept:it.concept,instructions:it.instructions||'',notes:it.notes||null,
+      const d={id:uid(),model:m.id,sid,content_id:(m.name||'')+'-'+it.type+'-'+sid,type:it.type,status:'Instructions Added',vertical:it.vertical||null,concept:it.concept,instructions:onbFill(it.instructions||'',m,onbStart(p)),notes:it.notes||null,
         model_tags:arr(it.model_tags),tags:[],accounts:[],content_plan:[],due_date:onbDue(p,it.off),raw_drive:it.drive&&P[it.drive]?P[it.drive].url:null,shots:1,trial_reels:false,onb_key:it.key,onb_project:p.id,created_by:'onboarding'};
       put('content',d.id,d,true);made.push(it.concept)});
     if(pack!=='bulk'&&!projTasks(p).some(t=>t.pack===pack)){const tpl=onbTemplate();const T0=tpl?projTasks(tpl):[];const T=T0.filter(t=>t.pack===pack&&(!arr(t.tiers).length||arr(t.tiers).includes(m.tier)));const start=onbStart(p);const map=new Map(T.map(t=>[t.id,uid()]));
