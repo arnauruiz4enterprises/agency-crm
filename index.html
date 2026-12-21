@@ -814,7 +814,7 @@ async function sbLoad(){const all=[];
   COLS.forEach(c=>S.d[c]=new Map());all.forEach(r=>{if(S.d[r.col])S.d[r.col].set(r.id,{...r.data,id:r.id});setVer(r.col,r.id,r.updated_at,true);bumpSync(r.updated_at)});
   if(S.role==='manager'){try{const {data}=await S.sb.rpc('staff_models');(data||[]).forEach(m=>S.d.models.set(m.id,{id:m.id,name:m.name,mstatus:m.mstatus,tier:m.tier}))}catch(e){}}
   S.loaded=true;rerender()}
-function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col]&&S.d[o.col].delete(o.id))liveRender();VER.delete(o.col+'/'+o.id);return}const r=p.new||{};if(!r.id)return;bumpSync(r.updated_at);if(srvApply(r.col,r.id,r.data,r.updated_at)){extOpen(r.col,r.id);liveRender()}}).on('postgres_changes',{event:'*',schema:'public',table:'account_secrets'},p=>{if(!ACCSEC)return;const id=(p.new&&p.new.account_id)||(p.old&&p.old.account_id);if(!id)return;if(p.eventType==='DELETE'){ACCSEC.delete(id);ACCV.delete(id)}else{const nv=p.new||{};const o=ACCV.get(id);if(o&&nv.updated_at&&vMicro(nv.updated_at)<vMicro(o))return;ACCSEC.set(id,nv.data||{});ACCV.set(id,nv.updated_at)}if(CRED_OPEN&&CRED_OPEN.id===id)CRED_OPEN.ext();rerender()}).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>accSoon()).on('postgres_changes',{event:'*',schema:'public',table:'access_secrets'},()=>accSoon()).subscribe(st=>{if(st==='SUBSCRIBED'){liveSet(true);if(subOnce){sbCatchUp();reloadSide()}subOnce=true}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')liveSet(false)})}catch(e){}}
+function sbSubscribe(){try{S.sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};if(S.d[o.col]&&S.d[o.col].delete(o.id))liveRender();VER.delete(o.col+'/'+o.id);return}const r=p.new||{};if(!r.id)return;rtLast=Date.now();bumpSync(r.updated_at);if(srvApply(r.col,r.id,r.data,r.updated_at)){extOpen(r.col,r.id);liveRender()}}).on('postgres_changes',{event:'*',schema:'public',table:'account_secrets'},p=>{if(!ACCSEC)return;const id=(p.new&&p.new.account_id)||(p.old&&p.old.account_id);if(!id)return;if(p.eventType==='DELETE'){ACCSEC.delete(id);ACCV.delete(id)}else{const nv=p.new||{};const o=ACCV.get(id);if(o&&nv.updated_at&&vMicro(nv.updated_at)<vMicro(o))return;ACCSEC.set(id,nv.data||{});ACCV.set(id,nv.updated_at)}if(CRED_OPEN&&CRED_OPEN.id===id)CRED_OPEN.ext();rerender()}).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>accSoon()).on('postgres_changes',{event:'*',schema:'public',table:'access_secrets'},()=>accSoon()).subscribe(st=>{if(st==='SUBSCRIBED'){liveSet(true);liveUp=Date.now();if(subOnce){sbCatchUp();sbReconcile();reloadSide()}subOnce=true}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')liveSet(false)})}catch(e){}}
 /* cambios perdidos mientras la conexión en directo estaba cortada (portátil dormido, pestaña en segundo plano, cambio de red): se recogen al volver y cada minuto */
 /* versión de cada registro en el servidor (updated_at): un guardado solo se aplica si nadie lo ha cambiado desde entonces */
 const VER=new Map();const vMicro=t=>{if(!t)return 0;const s=String(t).replace(' ','T').replace(/\+00$/,'+00:00');const ms=Date.parse(s);const f=(String(t).match(/\.(\d+)/)||[,''])[1].padEnd(6,'0').slice(0,6);return isNaN(ms)?0:Math.floor(ms/1000)*1e6+(+f)};
@@ -838,23 +838,46 @@ function liveSet(ok){if(ok){S.live=true;S.liveDown=0}else if(S.live!==false){S.l
 function syncUI(){const el=document.getElementById('syncDot');if(!el)return;if(S.mode!=='sb'||!S.loaded){el.textContent='';return}
   const noNet=SY.off||navigator.onLine===false,rt=S.live===false&&S.liveDown&&Date.now()-S.liveDown>15000;let t='',tip='';
   if(noNet){t='Sin conexión'+(SY.busy?' · '+SY.busy+' cambio'+(SY.busy===1?'':'s')+' pendiente'+(SY.busy===1?'':'s'):'');tip='Puedes seguir trabajando: los cambios se guardan solos en cuanto vuelva la conexión.'}
-  else if(SY.busy){if(Date.now()-SY.since>=400)t='Guardando…'}
+  else if(SY.busy){const w=Date.now()-SY.since;if(w>=15000){t='⚠ '+SY.busy+' cambio'+(SY.busy===1?'':'s')+' sin guardar todavía';tip='Estos cambios aún no han llegado al servidor: los demás no los ven. No cierres esta pestaña hasta que ponga «Guardado ✓».'}else if(w>=400)t='Guardando…'}
+  else if(lastOK&&document.visibilityState==='visible'&&Date.now()-lastOK>75000){t='⚠ Sin actualizar · pulsa aquí';tip='Hace más de un minuto que no se ha podido comprobar si hay cambios de otras personas. Pulsa para actualizar ahora.'}
   else if(rt){t='Reconectando…';tip='Recuperando la conexión en directo. Mientras tanto los datos se actualizan cada pocos segundos.'}
   else if(SY.saved&&Date.now()-SY.saved<2500)t='Guardado ✓';
-  if(el.textContent!==t)el.textContent=t;el.title=tip}
+  if(el.textContent!==t)el.textContent=t;el.title=tip;el.style.cursor=t.startsWith('⚠ Sin')?'pointer':'';el.style.color=t.startsWith('⚠')?'#e5484d':''}
+document.addEventListener('click',e=>{const el=e.target&&e.target.closest&&e.target.closest('#syncDot');if(!el||!S.sb)return;syncing=0;deeping=0;sbResub();sbCatchUp().then(()=>sbReconcile()).then(()=>{syncUI();toast('Datos actualizados')})});
 setInterval(()=>{if(!S.sb)return;if(S.live===false){try{const ch=S.sb.getChannels().find(c=>c.topic==='realtime:docs-live');if(ch&&ch.state==='joined')liveSet(true)}catch(e){}}syncUI();
-  if(document.visibilityState==='visible'&&(S.live===false||Date.now()-lastCatch>20000))sbCatchUp()},8000);
-window.addEventListener('offline',syncUI);window.addEventListener('online',()=>{syncUI();if(S.sb)setTimeout(()=>sbCatchUp(),500)});
+  if(document.visibilityState==='visible'){if(S.live===false||Date.now()-lastCatch>15000)sbCatchUp();if(Date.now()-lastDeep>180000)sbReconcile()}},8000);
+window.addEventListener('offline',syncUI);window.addEventListener('online',()=>{syncUI();if(S.sb)setTimeout(()=>{sbCatchUp();sbReconcile()},500)});
 window.addEventListener('beforeunload',e=>{if(SY.busy){e.preventDefault();e.returnValue=''}});
-let SYNC=null,subOnce=false,syncing=false;function bumpSync(t){const n=t?Date.parse(t):NaN;if(!isNaN(n)&&(SYNC==null||n>SYNC))SYNC=n}
-async function sbCatchUp(){if(!S.sb||!S.loaded||syncing||SYNC==null)return;syncing=true;lastCatch=Date.now();try{const since=new Date(SYNC-30000).toISOString();let n=0;
-  for(let from=0;from<20000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999);if(error)break;
-    data.forEach(r=>{if(srvApply(r.col,r.id,r.data,r.updated_at)){n++;extOpen(r.col,r.id)}bumpSync(r.updated_at)});if(data.length<1000)break}
+let SYNC=null,subOnce=false,syncing=0,deeping=0,lastOK=0,lastDeep=0,rtLast=0,liveUp=0,lastResub=0,hidAt=0;function bumpSync(t){const n=t?Date.parse(t):NaN;if(!isNaN(n)&&(SYNC==null||n>SYNC))SYNC=n}
+/* TODO EN DIRECTO, con tres redes de seguridad (lo que hace una persona lo ven las demás sin recargar):
+   1) conexión en directo (realtime): el cambio llega al instante;
+   2) repaso cada 15 s (y al volver a la pestaña o a la red): recoge lo cambiado desde la última vez; si encuentra algo que el directo no trajo, rehace la conexión en directo;
+   3) comprobación completa cada 3 min: compara la versión de todo lo cambiado en las últimas 36 h con lo que hay en pantalla y trae lo que falte.
+   Ninguna puede quedarse colgada: cada petición caduca a los 20 s y un repaso atascado se da por perdido a los 45 s. */
+const sig20=()=>{try{return AbortSignal.timeout(20000)}catch(e){const c=new AbortController();setTimeout(()=>c.abort(),20000);return c.signal}};
+function sbResub(){if(!S.sb||Date.now()-lastResub<60000)return;lastResub=Date.now();
+  S.sb.auth.getSession().then(({data})=>{try{const tk=data&&data.session&&data.session.access_token;if(tk)S.sb.realtime.setAuth(tk)}catch(e){}
+    try{const ch=S.sb.getChannels().find(c=>c.topic==='realtime:docs-live');const go=()=>sbSubscribe();if(ch)S.sb.removeChannel(ch).then(go,go);else go()}catch(e){}}).catch(()=>{})}
+async function sbCatchUp(){if(!S.sb||!S.loaded||SYNC==null)return;if(syncing&&Date.now()-syncing<45000)return;const me=syncing=Date.now();lastCatch=me;const wasLive=S.live===true&&liveUp&&me-liveUp>30000&&document.visibilityState==='visible'&&(!hidAt||me-hidAt>30000);let ok=true;
+  try{const since=new Date(SYNC-120000).toISOString();let n=0,ext=0;
+  for(let from=0;from<20000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999).abortSignal(sig20());if(error){ok=false;break}
+    data.forEach(r=>{if(srvApply(r.col,r.id,r.data,r.updated_at)){n++;extOpen(r.col,r.id);if(Date.now()-Date.parse(r.updated_at)>12000)ext++}bumpSync(r.updated_at)});if(data.length<1000)break}
   /* lo que se borró mientras esta pestaña no escuchaba */
-  if(S.role==='admin'){const {data:gone}=await S.sb.from('_docs_deleted').select('col,id,at').gt('at',since).order('at').limit(2000);
+  if(ok&&S.role==='admin'){const {data:gone}=await S.sb.from('_docs_deleted').select('col,id,at').gt('at',since).order('at').limit(2000).abortSignal(sig20());
     (gone||[]).forEach(x=>{const k=x.col+'/'+x.id,v=VER.get(k);if(S.d[x.col]&&S.d[x.col].has(x.id)&&v&&vMicro(v)<vMicro(x.at)&&!PEND.has(k)){S.d[x.col].delete(x.id);VER.delete(k);n++}bumpSync(x.at)})}
-  if(n)liveRender()}catch(e){}finally{syncing=false}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sbCatchUp();reloadSide()}});
+  if(ok)lastOK=Date.now();if(n)liveRender();
+  /* el directo decía estar conectado pero no trajo estos cambios: se rehace */
+  if(ext&&wasLive)sbResub()}catch(e){}finally{if(syncing===me)syncing=0}}
+async function sbReconcile(){if(!S.sb||!S.loaded)return;if(deeping&&Date.now()-deeping<90000)return;const me=deeping=Date.now();lastDeep=me;
+  try{const since=new Date(Date.now()-36*3600000).toISOString();const need={};let n=0,ext=0;
+    for(let from=0;from<40000;from+=1000){const {data,error}=await S.sb.from('docs').select('col,id,updated_at').gt('updated_at',since).order('updated_at').order('id').range(from,from+999).abortSignal(sig20());if(error)return;
+      data.forEach(r=>{if(!S.d[r.col])return;const v=VER.get(r.col+'/'+r.id);if(!v||vMicro(v)<vMicro(r.updated_at)||!S.d[r.col].has(r.id))(need[r.col]=need[r.col]||[]).push(r.id)});if(data.length<1000)break}
+    for(const c of Object.keys(need)){const ids=need[c];for(let i=0;i<ids.length;i+=100){const {data,error}=await S.sb.from('docs').select('col,id,data,updated_at').eq('col',c).in('id',ids.slice(i,i+100)).abortSignal(sig20());if(error)return;
+      (data||[]).forEach(r=>{if(srvApply(r.col,r.id,r.data,r.updated_at)){n++;extOpen(r.col,r.id);if(Date.now()-Date.parse(r.updated_at)>30000)ext++}bumpSync(r.updated_at)})}}
+    lastOK=Date.now();if(n)liveRender();if(ext&&S.live===true&&liveUp&&Date.now()-liveUp>60000&&document.visibilityState==='visible'&&Date.now()-hidAt>60000)sbResub()}catch(e){}finally{if(deeping===me)deeping=0}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const away=hidAt?Date.now()-hidAt:0;hidAt=Date.now();sbCatchUp();if(away>60000||Date.now()-lastDeep>180000)sbReconcile();reloadSide()}else hidAt=Date.now()});
+window.addEventListener('focus',()=>{if(S.sb&&Date.now()-lastCatch>5000)sbCatchUp()});
+
 async function initStore(){
   if(S.sb){S.mode='sb';await sbLoad();sbSubscribe();return}
   let db=null; // Preview only: never connect to an external store.
@@ -3643,6 +3666,7 @@ async function boot(){
   S.sb=window.supabase.createClient(window.SB_URL,window.SB_KEY);
   const openPasswordForm=()=>{if(!settingPassword){settingPassword=true;recoverScreen()}};
   S.sb.auth.onAuthStateChange((ev,session)=>{
+    if(session&&session.access_token&&(ev==='TOKEN_REFRESHED'||ev==='SIGNED_IN')){try{S.sb.realtime.setAuth(session.access_token)}catch(e){}}
     if(ev==='SIGNED_OUT'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}
     else if(session&&(ev==='PASSWORD_RECOVERY'||passwordLink))openPasswordForm();
     else if(ev==='SIGNED_IN'&&session&&!S.user&&!settingPassword)setTimeout(()=>{if(!settingPassword)startSession(session)},0);
