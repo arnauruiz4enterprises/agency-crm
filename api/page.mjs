@@ -107,10 +107,10 @@ function render(page, toks, c, tsSite, goId, lang, host) {
       ? `<a class="feat${ANIMS.has(main.anim) ? ' an-' + main.anim : ''}" ${attrs(main)}><img src="${esc(main.img)}" alt="" fetchpriority="high" style="object-position:50% ${Number.isInteger(page.card_y) ? Math.max(0, Math.min(100, page.card_y)) : 30}%"><span>${esc(main.label)}</span></a>`
       : `<a class="feat noimg${ANIMS.has(main.anim) ? ' an-' + main.anim : ''}" ${attrs(main)}><span>${esc(main.label)}</span></a>`) : '';
     // Proporción de la portada: 5/4 (normal) o, si la página lo pide, más alta para retratos
-    const cr = ['1/1', '4/5'].includes(page.cover_ratio) ? ';--cr:' + page.cover_ratio : '';
+    const cr = ['1/1', '4/5'].includes(page.cover_ratio) ? ';aspect-ratio:' + page.cover_ratio : '';
     const cy = Number.isInteger(page.cover_y) ? Math.max(0, Math.min(100, page.cover_y)) : 20;
     body = `${photo ? `<div id="bg" class="blur" style="background-image:${esc(photo)}"></div>` : ''}<main><div class="col">
-<header class="hero${page.photo ? ' ph1' : ''}${cr && page.photo ? ' tall' : ''}" style="--cy:${cy}%${cr}">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="" fetchpriority="high">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
+${cr ? '<style>.hero.tall:after{background:linear-gradient(180deg,#23232500 66%,#23232573 80%,#232325d9 92%,#232325 100%)}</style>' : ''}<header class="hero${page.photo ? ' ph1' : ''}${cr && page.photo ? ' tall' : ''}" style="--cy:${cy}%${cr}">${page.photo ? `<img class="cv" src="${esc(page.photo)}" alt="" fetchpriority="high">` : ''}<div class="ht"><h1>${esc(page.name)}${page.verified ? vf : ''}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></header>
 ${page.bio ? `<p class="bio">${esc(page.bio)}</p>` : ''}${socials.length ? `<nav class="soc" aria-label="Social">${socials.map(icon).join('')}</nav>` : ''}
 ${feat}
 ${rest.map(btn).join('\n')}
