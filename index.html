@@ -2943,6 +2943,8 @@ async function lpShareBackfill(){if(lpShareRun||!S.sb||!LBV2()||window.LB_FUNNEL
     if(ch){try{await put('linkpages',c0.id,c0,true)}catch(e){console.warn('slim save',x.id,e.message)}}}
   for(const x of rows('linkpages')){const src=x.format==='Direct (18+)'?'':(x.og_image||x.photo||'');if(!src||(x.og_auto&&x.og_auto_src===src&&x.og_auto_w))continue;
     try{const c=JSON.parse(JSON.stringify(x));if(await lpEnsureShare(c))await put('linkpages',c.id,c,true)}catch(e){console.warn('share image',x.id,e.message)}}}
+// Portada alta opcional (retratos)
+const lpCr=p=>['1/1','4/5'].includes(p.cover_ratio)?p.cover_ratio:'';
 function lpPreviewDoc(p){const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const es=p.lang==='es';
   const t=es?{a:'Contenido para adultos (18+)',ap:'Al continuar confirmas que tienes 18 años o más.',y:'Sí, tengo 18 años o más',x:'Salir',on:'Online ahora'}:{a:'Adults only (18+)',ap:'By continuing you confirm you are 18 or older.',y:"Yes, I'm 18+",x:'Leave',on:'Online now'};
   const ph=lpImg(p.photo),bg=ph?'url('+JSON.stringify(ph)+')':'',direct=p.format==='Direct (18+)',card=!direct&&p.theme!=='Dark'&&p.theme!=='Warm minimal',warm=!direct&&p.theme==='Warm minimal';let body;
@@ -2958,6 +2960,7 @@ function lpPreviewDoc(p){const e=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>(
     body=(bg?'<div id="bg" class="blur" style="background-image:'+e(bg)+'"></div>':'')+'<main><div class="col"><header class="hero'+(ph?' ph1':'')+'" style="--cy:'+cy+'%">'+(ph?'<img class="cv" src="'+e(ph)+'" alt="">':'')+'<div class="ht"><h1>'+e(p.page_name||'')+vf+'</h1>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div></header>'+(p.bio?'<p class="bio">'+e(p.bio)+'</p>':'')+(soc?'<nav class="soc">'+soc+'</nav>':'')+feat+others+'</div></main>'}
   else{const bt=[];if(httpUrl(p.dest)){const im=lpImg(p.btn_img);bt.push(im?'<a class="btn img"><img src="'+e(im)+'" alt=""></a>':'<a class="btn main">'+e(p.btn_text||'OnlyFans')+'</a>')}
     body='<div id="bg"'+(warm&&bg?' class="blur"':'')+(bg?' style="background-image:'+e(bg)+'"':'')+'></div><div id="shade"></div><main><div class="card">'+(warm&&bg?'<div class="ph" style="background-image:'+e(bg)+'"></div>':'')+'<h1>'+e(p.page_name||'')+'</h1>'+(p.online?'<div><span class="on"><i></i>'+e(t.on)+'</span></div>':'')+(p.bio?'<p class="bio">'+e(p.bio)+'</p>':'')+bt.join('')+others+'</div></main>'}
+  if(card&&ph&&lpCr(p))body='<style>.hero.ph1{aspect-ratio:'+lpCr(p)+'}.hero.ph1:after{background:linear-gradient(180deg,#23232500 66%,#23232573 80%,#232325d9 92%,#232325 100%)}</style>'+body;
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+LP_CSS+'a.btn,a.feat,.soc a{cursor:default}</style></head><body'+(card?' class="pf"':warm?' class="warm"':'')+'>'+body+'</body></html>'}
 function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p=JSON.parse(JSON.stringify(orig));p.buttons=(Array.isArray(p.buttons)?p.buttons:[]).map(b=>({...b,id:b.id||'btn-'+uid()}));if(p.escape===undefined)p.escape=true;p.socials=(Array.isArray(p.socials)?p.socials:[]).map(x=>({...x,id:x.id||'so-'+uid()}));if(!p.theme)p.theme='Card';if(p.lang!=='es')p.lang='en';if(p.split==null||p.split==='')p.split=50;const a=p.account_id&&S.d.accounts.get(p.account_id);
   const body=h('div');const err=h('div',{class:'hint',role:'alert',style:'color:var(--danger)'});
@@ -2970,6 +2973,7 @@ function linkEditor(id){const orig=S.d.linkpages.get(id);if(!orig)return;const p
   const SEC=t=>h('div',{role:'heading','aria-level':'3',style:'margin:20px 0 6px;padding-top:12px;border-top:1px solid var(--line,#333);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85'},t);
   // Encuadre: se arrastra la foto arriba o abajo dentro de un marco con la misma proporción que en la página.
   const frameF=(k,yk,ratio,def,label)=>{const src=lpImg(p[k]);if(!src)return null;const y0=()=>{const v=parseInt(p[yk],10);return v>=0&&v<=100?v:def};
+    if(k==='photo'&&lpCr(p))ratio=lpCr(p);
     const img=h('img',{src,alt:'',draggable:'false',style:'width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;object-position:50% '+y0()+'%'});
     const box=h('div',{role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(y0()),style:'position:relative;width:100%;max-width:260px;aspect-ratio:'+ratio+';border-radius:12px;overflow:hidden;cursor:ns-resize;touch-action:none;background:#111;border:1px solid var(--line,#444)'},img,
       h('div',{'aria-hidden':'true',style:'position:absolute;left:0;right:0;bottom:0;padding:6px;font-size:11px;text-align:center;background:linear-gradient(#0000,#000a);color:#fff'},'↕ Arrastra la foto'));
