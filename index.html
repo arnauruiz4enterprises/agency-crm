@@ -1040,7 +1040,7 @@ const PAGES={
  knowledge:{title:'Knowledge Library',sub:'SOPs y documentos internos',icon:'📚',global:true,view:'list',cfg:{col:'knowledge',noun:'documents',primary:'name',primaryLabel:'SOP Name',global:true,cols:knowledgeCols,filters:['category','doc_type'],group:['category'],sort:{k:'order',dir:1},newRow:()=>({name:'New document'})}},
  tutorials:{title:'Tutorials',sub:'videos shown in the model app',icon:'🎓',global:true,view:'list',cfg:{col:'tutorials',noun:'tutorials',primary:'name',global:true,cols:[C('url','Video link','url',{w:320}),C('description','Description','long',{w:320}),C('order','Order','number',{w:80})],group:[],sort:{k:'order',dir:1},newRow:()=>({name:'New tutorial'})}},
  modelapp:{title:'Model App',sub:'',icon:'📱',global:true,view:'modelapp'},
- appeals:{title:'Apelaciones',sub:'vídeos retirados por Instagram · apelación preparada por la IA',icon:'🚫',global:true,view:'appeals'},
+ appeals:{title:'Videos Taken Down',sub:'vídeos retirados por Instagram · apelación preparada por la IA',icon:'🚫',global:true,view:'appeals'},
  legal:{title:'Contratos y facturas',sub:'documentos de cada modelo · solo admin',icon:'📄',global:true,tabs:[{id:'contracts',label:'📄 Contratos',view:'legal'},{id:'invoices',label:'🧾 Facturas',view:'legal'}]},
  access:{title:'Accesos',sub:'logins de tus modelos y de tu equipo, por separado',icon:'🔑',global:true,tabs:[{id:'models',label:'💃 Modelos',view:'access'},{id:'team',label:'🧑‍💼 Equipo',view:'access'}]},
  kimport:{title:'Importar de Kalista',sub:'trae el contenido y las variaciones de una modelo desde los CSV de Kalista',icon:'⬇️',global:true,view:'kimport'}
