@@ -21,7 +21,7 @@ function tdCheckDlg(){const m=model();const accs=rows('accounts').filter(a=>a.pl
    Vídeos que Instagram ha retirado (últimos 30 días) con la apelación que prepara la IA: una tarea programada de Claude
    mira el vídeo y sus instrucciones y guarda el veredicto, el motivo a elegir y el texto (función appeal-queue).
    Quien apela solo copia el texto y marca «Ya he apelado»; si Instagram devuelve el vídeo, la revisión diaria lo pasa sola a «Devuelto». */
-const AP={f:'todo'};const AP_COL={'Lista':'#20c933','No recomendable':'#f82b60','Apelado':'#2d7ff9','Devuelto':'#20c933','Rechazado':'#444444','Preparando':'#fcb400'};
+const TDV={f:'todo'};const AP_COL={'Lista':'#20c933','No recomendable':'#f82b60','Apelado':'#2d7ff9','Devuelto':'#20c933','Rechazado':'#444444','Preparando':'#fcb400'};
 const AP_VCOL={'Apelable':'#20c933','Dudoso':'#fcb400','No recomendable':'#f82b60'};
 const apChip=(t,c)=>h('span',{class:'chip',style:'background:'+c+';color:'+ink(c)},t);
 const apSt=v=>v.appeal_status||(v.appeal_text?'Lista':'Preparando');
@@ -51,14 +51,14 @@ function appealsView(root){if(!canPost()){root.append(h('div',{class:'empty'},'S
   const from=iso(addDays(new Date(),-30));const closed=v=>['Devuelto','Rechazado'].includes(v.appeal_status);
   const isAp=v=>v.platform==='Instagram'&&((v.removed==='Removed by IG'&&v.removal_date&&v.removal_date>=from)||(v.appeal_status&&v.removed!=='Removed by us'&&(v.appeal_done_at||'')>=from));const all=rows('variations').filter(isAp);const hist=rows('variations').filter(v=>v.removed==='Removed by IG'||isAp(v));
   const F={todo:['Por apelar',v=>!closed(v)&&v.appeal_status!=='Apelado'],apelado:['Apelados',v=>v.appeal_status==='Apelado'],fin:['Resueltos',closed],all:['Histórico',()=>true]};
-  const L=(AP.f==='all'?hist:all).filter(F[AP.f][1]).sort((a,b)=>String(b.removal_date||'').localeCompare(String(a.removal_date||''))||String(b.posted||'').localeCompare(String(a.posted||'')));
+  const L=(TDV.f==='all'?hist:all).filter(F[TDV.f][1]).sort((a,b)=>String(b.removal_date||'').localeCompare(String(a.removal_date||''))||String(b.posted||'').localeCompare(String(a.posted||'')));
   const won=all.filter(v=>v.appeal_status==='Devuelto').length,lost=all.filter(v=>v.appeal_status==='Rechazado').length;
   root.append(h('div',{class:'row',style:'gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px'},
-    Object.entries(F).map(([k,[l,fn]])=>h('button',{type:'button',class:AP.f===k?'btn-acc':'','aria-pressed':String(AP.f===k),onclick:()=>{AP.f=k;rerender()}},l+' · '+(k==='all'?hist:all).filter(fn).length)),
+    Object.entries(F).map(([k,[l,fn]])=>h('button',{type:'button',class:TDV.f===k?'btn-acc':'','aria-pressed':String(TDV.f===k),onclick:()=>{TDV.f=k;rerender()}},l+' · '+(k==='all'?hist:all).filter(fn).length)),
     h('span',{style:'flex:1'}),h('span',{class:'muted',style:'font-size:12px'},'Últimos 30 días · devueltos '+won+' · rechazados '+lost),
     S.sb?h('button',{type:'button',class:'fbtn',onclick:tdCheckDlg},'🔎 Buscar retirados ahora'):null));
   root.append(h('div',{class:'hint',style:'margin-bottom:10px'},'Si acaban de tirar un vídeo y no sale aquí, pulsa «Buscar retirados ahora» y elige la cuenta. La IA prepara cada apelación en menos de una hora.'));
-  if(!L.length){root.append(h('div',{class:'empty'},AP.f==='todo'?'No hay vídeos pendientes de apelar. 🎉':'Nada en esta lista.'));return}
+  if(!L.length){root.append(h('div',{class:'empty'},TDV.f==='todo'?'No hay vídeos pendientes de apelar. 🎉':'Nada en esta lista.'));return}
   const mn=v=>(S.d.models.get(v.model)||{}).name||'';
   root.append(h('div',{style:'overflow:auto'},h('table',{class:'simple',style:'min-width:860px;width:100%'},h('thead',null,h('tr',null,['Vídeo','Variación','Cuenta','Publicado','Retirado','Views','IA','Estado',''].map(x=>h('th',null,x)))),
     h('tbody',null,L.map(v=>{const st=apSt(v);return h('tr',null,
