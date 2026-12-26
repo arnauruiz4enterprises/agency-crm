@@ -25,7 +25,12 @@ const AP={f:'todo'};const AP_COL={'Lista':'#20c933','No recomendable':'#f82b60',
 const AP_VCOL={'Apelable':'#20c933','Dudoso':'#fcb400','No recomendable':'#f82b60'};
 const apChip=(t,c)=>h('span',{class:'chip',style:'background:'+c+';color:'+ink(c)},t);
 const apSt=v=>v.appeal_status||(v.appeal_text?'Lista':'Preparando');
-function apSet(v,st){const cur=S.d.variations.get(v.id)||v;put('variations',v.id,{...cur,appeal_status:st,appeal_done_at:cur.appeal_done_at||today()});toast(st==='Apelado'?'Marcado como apelado':'Estado: '+st);closeModal();rerender()}
+function apSet(v,st){const cur=S.d.variations.get(v.id)||v;const back=st==='Devuelto'&&cur.removed==='Removed by IG';
+  /* devuelto: el vídeo vuelve a estar publicado, así que sale de Videos Taken Down (queda en «Resueltos») */
+  const nx={...cur,appeal_status:st,appeal_done_at:cur.appeal_done_at||today(),...(back?{removed:'Not Removed',restored_at:today(),last_removal_date:cur.removal_date||null,removal_date:null,views_miss:0}:{})};if(back)delete nx.removed_auto;
+  put('variations',v.id,nx);toast(st==='Apelado'?'Marcado como apelado':back?'Devuelto: sale de Videos Taken Down':'Estado: '+st);closeModal();rerender()}
+/* no lo tiró Instagram: lo archivamos o borramos nosotros → «Removed by us» (sale de la cola de apelaciones) */
+function apOurs(v){const cur=S.d.variations.get(v.id)||v;put('variations',v.id,{...cur,removed:'Removed by us'});toast('Marcado como retirado por nosotros');closeModal();rerender()}
 function apDlg(v0){const v=S.d.variations.get(v0.id)||v0;const st=apSt(v);const ready=!!v.appeal_text;const bad=v.appeal_verdict==='No recomendable';
   const box=(t,n)=>h('div',{style:'margin:10px 0'},h('div',{style:'font-size:11px;letter-spacing:.06em;font-weight:700;margin-bottom:4px'},t),n);
   const txt=ready&&!bad?h('textarea',{rows:7,readonly:true,'aria-label':'Texto de apelación',style:'width:100%'},v.appeal_text):null;
@@ -38,18 +43,18 @@ function apDlg(v0){const v=S.d.variations.get(v0.id)||v0;const st=apSt(v);const 
     ready&&!bad?box('1 · MOTIVO A ELEGIR EN INSTAGRAM',h('div',{style:'font-weight:600'},v.appeal_reason||'—')):null,
     ready&&!bad?box('2 · TEXTO PARA PEGAR',h('div',null,txt,h('button',{type:'button',class:'btn-acc',style:'margin-top:6px',onclick:()=>copyText(v.appeal_text,'Texto copiado')},'📋 Copiar texto'))):null,
     v.instructions?h('details',{style:'margin-top:8px'},h('summary',null,'Ver instrucciones del vídeo'),h('div',{style:'white-space:pre-wrap;font-size:12px;margin-top:6px'},v.instructions)):null,
-    h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cerrar'),h('span',{style:'display:flex;gap:8px;flex-wrap:wrap'},
+    h('div',{class:'acts'},h('span',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{type:'button',onclick:closeModal},'Cerrar'),v.removed==='Removed by IG'&&st!=='Apelado'?h('button',{type:'button',title:'El vídeo no lo tiró Instagram: lo archivamos o lo borramos nosotros',onclick:()=>apOurs(v)},'Lo archivamos nosotros'):null),h('span',{style:'display:flex;gap:8px;flex-wrap:wrap'},
       st==='Apelado'?h('button',{type:'button',onclick:()=>apSet(v,'Rechazado')},'Instagram la ha rechazado'):null,
       st==='Apelado'?h('button',{type:'button',class:'rv-ok',onclick:()=>apSet(v,'Devuelto')},'✓ Me lo han devuelto'):null,
       ready&&!bad&&st!=='Apelado'&&st!=='Devuelto'?h('button',{type:'button',class:'btn-acc',onclick:()=>apSet(v,'Apelado')},'✓ Ya he apelado'):null))))}
 function appealsView(root){if(!canPost()){root.append(h('div',{class:'empty'},'Sin acceso.'));return}
   const from=iso(addDays(new Date(),-30));const closed=v=>['Devuelto','Rechazado'].includes(v.appeal_status);
-  const all=rows('variations').filter(v=>v.platform==='Instagram'&&((v.removed==='Removed by IG'&&v.removal_date&&v.removal_date>=from)||(v.appeal_status&&(v.appeal_done_at||'')>=from)));
-  const F={todo:['Por apelar',v=>!closed(v)&&v.appeal_status!=='Apelado'],apelado:['Apelados',v=>v.appeal_status==='Apelado'],fin:['Resueltos',closed],all:['Todos',()=>true]};
-  const L=all.filter(F[AP.f][1]).sort((a,b)=>String(b.removal_date||'').localeCompare(String(a.removal_date||''))||String(b.posted||'').localeCompare(String(a.posted||'')));
+  const isAp=v=>v.platform==='Instagram'&&((v.removed==='Removed by IG'&&v.removal_date&&v.removal_date>=from)||(v.appeal_status&&v.removed!=='Removed by us'&&(v.appeal_done_at||'')>=from));const all=rows('variations').filter(isAp);const hist=rows('variations').filter(v=>v.removed==='Removed by IG'||isAp(v));
+  const F={todo:['Por apelar',v=>!closed(v)&&v.appeal_status!=='Apelado'],apelado:['Apelados',v=>v.appeal_status==='Apelado'],fin:['Resueltos',closed],all:['Histórico',()=>true]};
+  const L=(AP.f==='all'?hist:all).filter(F[AP.f][1]).sort((a,b)=>String(b.removal_date||'').localeCompare(String(a.removal_date||''))||String(b.posted||'').localeCompare(String(a.posted||'')));
   const won=all.filter(v=>v.appeal_status==='Devuelto').length,lost=all.filter(v=>v.appeal_status==='Rechazado').length;
   root.append(h('div',{class:'row',style:'gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px'},
-    Object.entries(F).map(([k,[l,fn]])=>h('button',{type:'button',class:AP.f===k?'btn-acc':'','aria-pressed':String(AP.f===k),onclick:()=>{AP.f=k;rerender()}},l+' · '+all.filter(fn).length)),
+    Object.entries(F).map(([k,[l,fn]])=>h('button',{type:'button',class:AP.f===k?'btn-acc':'','aria-pressed':String(AP.f===k),onclick:()=>{AP.f=k;rerender()}},l+' · '+(k==='all'?hist:all).filter(fn).length)),
     h('span',{style:'flex:1'}),h('span',{class:'muted',style:'font-size:12px'},'Últimos 30 días · devueltos '+won+' · rechazados '+lost),
     S.sb?h('button',{type:'button',class:'fbtn',onclick:tdCheckDlg},'🔎 Buscar retirados ahora'):null));
   root.append(h('div',{class:'hint',style:'margin-bottom:10px'},'Si acaban de tirar un vídeo y no sale aquí, pulsa «Buscar retirados ahora» y elige la cuenta. La IA prepara cada apelación en menos de una hora.'));
