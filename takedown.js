@@ -6,7 +6,7 @@ function tdCheckDlg(){const m=model();const accs=rows('accounts').filter(a=>a.pl
   const count=()=>{const a=S.d.accounts.get(d.acc);const {from,to}=range();const lab=accLabel(a);return rows('variations').filter(v=>v.platform==='Instagram'&&(v.removed||'Not Removed')==='Not Removed'&&v.ig_link&&(v.account_id===a.id||arr(v.accounts).includes(lab))&&String(v.posted||'').slice(0,10)>=from&&String(v.posted||'').slice(0,10)<=to).length};
   const run=async()=>{d.busy=true;d.err='';d.res=null;draw();let out=null,err=null;try{const r=await S.sb.functions.invoke('takedown-check',{body:{account_id:d.acc,...range()}});out=r.data;err=r.error;if(err&&err.context&&typeof err.context.json==='function'){try{out=await err.context.json()}catch(e){}}}catch(e){err=e}
     d.busy=false;if(out&&out.ok)d.res=out;else d.err=(out&&out.error)||(err&&err.message)||'No se pudo comprobar';draw();if(out&&out.ok&&out.marked){if(typeof sbCatchUp==='function')sbCatchUp();setTimeout(rerender,1500)}};
-  const draw=()=>{const n=count();body.replaceChildren(
+  const draw=()=>{const n=count();body.replaceChildren(...[
     h('div',{class:'hint'},'Comprueba ahora mismo en Instagram los vídeos de una cuenta publicados en los últimos días y pasa a Videos Taken Down los que ya no existen.'),
     h('div',{class:'f'},h('label',{for:'td_acc'},'Cuenta'),h('select',{id:'td_acc',disabled:d.busy,onchange:e=>{d.acc=e.target.value;d.res=null;draw()}},accs.map(a=>h('option',{value:a.id,selected:a.id===d.acc},a.name+(m?'':' · '+((S.d.models.get(a.model)||{}).name||'')))))),
     h('div',{class:'f'},h('label',null,'Publicados en'),h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},[[1,'Hoy'],[2,'2 días'],[3,'3 días'],[7,'7 días'],[14,'14 días'],[30,'30 días']].map(([k,l])=>h('button',{type:'button',class:d.days===k?'btn-acc':'',disabled:d.busy,onclick:()=>{d.days=k;d.res=null;draw()}},l)))),
@@ -14,7 +14,7 @@ function tdCheckDlg(){const m=model();const accs=rows('accounts').filter(a=>a.pl
     d.busy?h('div',{class:'hint'},'⏳ Comprobando en Instagram… puede tardar hasta un minuto.'):null,
     d.err?h('div',{class:'hint',role:'alert',style:'color:var(--danger)'},d.err):null,
     d.res?h('div',{class:'hint'},h('b',null,d.res.removed.length?'🚫 '+d.res.removed.length+' vídeo'+(d.res.removed.length===1?' retirado':'s retirados')+':':'✓ Ningún vídeo retirado.'),d.res.removed.map(x=>h('div',null,'· '+x.name+' ('+String(x.posted||'').slice(0,10)+')')),h('div',{class:'muted',style:'margin-top:6px'},d.res.checked+' comprobados · '+d.res.still_up+' siguen publicados'+(d.res.errors?' · '+d.res.errors+' sin respuesta (vuelve a probar)':'')+(d.res.skipped?' · '+d.res.skipped+' sin comprobar por tiempo':'')+(d.res.stopped?' · '+d.res.stopped:''))):null,
-    h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cerrar'),h('button',{type:'button',class:'btn-acc',disabled:d.busy||!n,onclick:run},d.busy?'Comprobando…':'🔎 Buscar retirados')))};
+    h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cerrar'),h('button',{type:'button',class:'btn-acc',disabled:d.busy||!n,onclick:run},d.busy?'Comprobando…':'🔎 Buscar retirados'))].filter(Boolean))};
   draw();openModal(h('div',{class:'dlg',style:'width:min(560px,100%)'},h('h2',null,'Buscar vídeos retirados ahora',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),body))}
 
 /* ---------- Apelaciones ----------
