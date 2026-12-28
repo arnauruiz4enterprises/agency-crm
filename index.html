@@ -20,6 +20,7 @@
 <script src="/config.js"></script>
 <script src="/legal.js"></script>
 <script src="/takedown.js"></script>
+<script src="/carousel.js"></script>
 <style>
 /* Layout idea: gold rail on the left, dark working surface, dense Airtable-like lists driven by config. */
 :root{
@@ -759,6 +760,7 @@ const R_RAW=['Recorded','Edited','Not Approved','Approved','Semi-Posted','Posted
 const R_EDIT=['Edited','Approved','Semi-Posted','Posted'];
 const hasF=(L,link)=>arr(L).some(a=>a&&(a.path||a.url))||!!String(link||'').trim();
 function ruleErr(c,row,prev){
+  if(c==='content'&&typeof carRuleErr==='function'){const ce=carRuleErr(row,prev);if(ce)return ce}
   if(c==='content'){const st=row.status;const chg=!prev||prev.status!==st;const miss=[];
     const need=(ok,label,was)=>{if(!ok&&(chg||was))miss.push(label)};
     if(R_PLAY.includes(st)){if(R_ACC_TYPES.includes(row.type||'Short Form')){need(arr(row.accounts).length,'cuentas asignadas',prev&&arr(prev.accounts).length);need(arr(row.content_plan).length,'Content Plan',prev&&arr(prev.content_plan).length)}
@@ -1107,7 +1109,7 @@ const KIND={NR:['Normal Reel','Post Reel',false],TR:['Trial Reel','Post Reel',tr
 const igStory=t=>!!t&&kindOf(t)==='SR'&&(t.platform||(taskAccount(t)||{}).platform)==='Instagram';
 const today=()=>iso(new Date());
 /* only: cuentas recién añadidas a mano en una tarea ya aprobada → se crean sus variaciones aunque la tarea venga de Kalista */
-function ensureVars(r,idx,only){if(!r||!['Approved','Semi-Posted','Posted'].includes(r.status))return 0;if(!only&&(r.k_src==='kalista-csv'||(r.kalista_id&&r.status!=='Approved')))return 0;let n=0;
+function ensureVars(r,idx,only){if(!r||!['Approved','Semi-Posted','Posted'].includes(r.status))return 0;if(typeof carEnsure==='function'){const cx=carEnsure(r,only);if(cx!=null)return cx}if(!only&&(r.k_src==='kalista-csv'||(r.kalista_id&&r.status!=='Approved')))return 0;let n=0;
   const have=idx?(idx.get(r.content_id)||new Set()):new Set(rows('variations').filter(v=>v.content_id&&v.content_id===r.content_id).map(v=>v.account_id));
   arr(r.accounts).forEach((l,i)=>{if(only&&!only.has(l))return;const a=accFind(l);if(!a)return;const id='v-'+r.id+'-'+a.id;if(S.d.variations.has(id)||have.has(a.id))return;n++;
     put('variations',id,{name:'Variation-'+(i+1)+'-'+(r.content_id||'')+(r.vertical?'-'+r.vertical:''),model:r.model,content_ref:r.id,content_id:r.content_id,accounts:[accLabel(a)],account_id:a.id,platform:a.platform,type:r.type,vertical:r.vertical||null,trial_reels:!!r.trial_reels&&a.platform==='Instagram',instructions:r.instructions||null,tags:arr(r.tags),edited_drive:r.edited_drive||null,file:null,vstatus:'Approved',seen:'Not Seen',trial_made:'No Trial',removed:'Not Removed'},true)});return n}
@@ -1739,7 +1741,7 @@ const BAD_ACC=['Paused & Inactive','Suspended for Appeal','Suspended Selfie Loop
 function schedVars(){const s=new Set();rows('actions').forEach(t=>{if(t.variation_ref&&t.status==='Scheduled'&&POST_TYPES.includes(t.action_type))s.add(t.variation_ref)});return s}
 /* disponible = Approved, sin programar y con vídeo propio para su cuenta (la misma regla que usa el selector de variaciones) */
 /* ese mismo contenido ya está publicado en esa misma cuenta (otra variación Posted con la misma cuenta) */
-const postedSame=v=>{if(!PSET){PSET=new Set();rows('variations').forEach(x=>{if(x.vstatus==='Posted'&&x.account_id)PSET.add((x.content_ref||x.content_id)+'|'+x.account_id)})}return !!v.account_id&&PSET.has((v.content_ref||v.content_id)+'|'+v.account_id)};
+const postedSame=v=>{if(!PSET){PSET=new Set();rows('variations').forEach(x=>{if(x.vstatus==='Posted'&&x.account_id)PSET.add((x.content_ref||x.content_id)+'|'+x.account_id+(x.pack_n>1?'|p'+x.pack_n:''))})}return !!v.account_id&&PSET.has((v.content_ref||v.content_id)+'|'+v.account_id+(v.pack_n>1?'|p'+v.pack_n:''))};
 const isAvail=(v,SCH)=>v.vstatus==='Approved'&&!SCH.has(v.id)&&!varDupWarn(v)&&!postedSame(v);
 function approvedByAcc(kind){const out=new Map();const SCH=schedVars();rows('variations').forEach(v=>{if(!isAvail(v,SCH))return;const c=v.content_ref&&S.d.content.get(v.content_ref);if(c&&!LIVE_ST.includes(c.status))return;
     const ok=kind==='stories'?v.type==='Stories':v.type!=='Stories'&&(kind==='trial'?!!v.trial_reels:(!v.trial_reels&&(v.trial_set||!(c&&c.trial_reels))));if(!ok)return;
@@ -1959,7 +1961,7 @@ function rvTheater(id0,k0,wantFs){closeViewer();rvStop();const order=rvList().ma
     const r=S.d.content.get(cur);const files=anyFiles(r);k=Math.max(0,Math.min(k,files.length-1));const ti=L.indexOf(cur);const accs=arr(r.accounts).map(accFind).filter(Boolean);
     title.textContent=r.content_id||'';cnt.textContent='Tarea '+(ti+1)+' / '+L.length+(files.length>1?' · vídeo '+(k+1)+' / '+files.length:'');
     tags.replaceChildren(...[r.trial_reels?h('span',{class:'rv-thb tr'},'TRIAL'):null,r.repeat_task?h('span',{class:'rv-thb rp'},'↻ Repetición pedida'):null,accs.length?h('span',{class:'muted'},accs.map(x=>(PSHORT[x.platform]||x.platform||'')+' '+x.name).join(' · ')):null].filter(Boolean));
-    acts.replaceChildren(h('button',{type:'button',class:'no',onclick:reject},'✕ No aprobar'),h('button',{type:'button',class:r.trial_reels?'on':'',onclick:trial},r.trial_reels?'🧪 Trial':'Trial'),h('button',{type:'button',class:'rp'+(r.repeat_task?' on':''),onclick:repeat},r.repeat_task?'↻ Pedido':'↻ Repetir'),h('button',{type:'button',class:'ok',onclick:approve},'✓ Aprobar'));
+    acts.replaceChildren(h('button',{type:'button',class:'no',onclick:reject},'✕ No aprobar'),typeof carNeeds==='function'&&carNeeds(r)?h('button',{type:'button',onclick:()=>carDlg(r.id)},'🖼 Repartir fotos'):null,h('button',{type:'button',class:r.trial_reels?'on':'',onclick:trial},r.trial_reels?'🧪 Trial':'Trial'),h('button',{type:'button',class:'rp'+(r.repeat_task?' on':''),onclick:repeat},r.repeat_task?'↻ Pedido':'↻ Repetir'),h('button',{type:'button',class:'ok',onclick:approve},'✓ Aprobar'));
     const a=files[k];const t={};tok=t;
     if(!a){stage.replaceChildren(r.edited_drive?h('a',{href:r.edited_drive,target:'_blank',rel:'noopener',style:'color:#fff;font-size:16px'},'Abrir el editado (enlace) ↗'):h('div',{class:'muted'},'Esta tarea no tiene vídeo editado.'));return}
     stage.replaceChildren(h('div',{class:'muted'},'Cargando…'));
@@ -2016,7 +2018,7 @@ function reviewView(root){rvStop();const L=rvList();const all=mine('content').fi
         h('button',{type:'button',class:'rv-accbtn',title:'Cambiar cuentas',onclick:e=>{e.stopPropagation();rvAccs(r,e.currentTarget)}},accs.length?accs.map(x=>h('span',{class:'rv-acc'+(r.acc_lock&&x.platform==='Instagram'?' lock':''),title:accLabel(x)+(r.acc_lock&&x.platform==='Instagram'?' · fija (trial reel)':'')},platIcon(x.platform),(r.acc_lock&&x.platform==='Instagram'?'🔒 ':'')+x.name)):h('span',null,'＋ Asignar cuentas'),accs.length?h('span',{style:'margin-left:auto;padding:0 2px'},'✎'):null),
         h('div',{class:'rv-side'},h('button',{type:'button',class:'rv-trial'+(r.trial_reels?' on':''),'aria-pressed':r.trial_reels?'true':'false',title:'Marcar o quitar trial reel',onclick:e=>{e.stopPropagation();rvTrial(r)}},r.trial_reels?'🧪 Trial':'Trial'),
           h('button',{type:'button',class:'rv-trial rv-rep'+(r.repeat_task?' on':''),title:r.repeat_task?'Ya pediste que lo repita ('+(((S.d.content.get(r.repeat_task)||{}).content_id)||'tarea nueva')+'). Clic para pedirlo otra vez':'Pedir a la modelo que lo vuelva a grabar siguiendo las instrucciones',onclick:e=>{e.stopPropagation();rvRepeat([r.id])}},r.repeat_task?'↻ Pedido':'↻ Repetir'))),
-      h('div',{class:'rv-acts'},h('button',{type:'button',class:'rv-no',onclick:()=>rvReject([r.id])},'✕'),h('button',{type:'button',class:'rv-ok',onclick:()=>rvApprove([r.id])},'✓ Aprobar')),
+      h('div',{class:'rv-acts'},h('button',{type:'button',class:'rv-no',onclick:()=>rvReject([r.id])},'✕'),typeof carNeeds==='function'&&carNeeds(r)?h('button',{type:'button',title:'Repartir las fotos del carrusel entre las cuentas',onclick:()=>carDlg(r.id)},'🖼 Repartir'):null,h('button',{type:'button',class:'rv-ok',onclick:()=>rvApprove([r.id])},'✓ Aprobar')),
       r.instructions?h('details',{class:'rv-ins'},h('summary',null,'Instrucciones'),richNode(r.instructions)):null);
     grid.append(card)});
   root.append(grid,h('div',{class:'rv-keys'},h('span',null,'Clic en el vídeo: reproducir'),h('span',null,'Espacio: marcar'),h('span',null,'A: aprobar · R: no aprobar · P: pedir repetir'),h('span',null,'F o ⛶: pantalla completa'),h('span',null,'← →: moverse'),h('span',null,'Enter: reproducir')))}
@@ -2049,7 +2051,7 @@ async function ipFresh(list){if(S.mode!=='sb'||!S.sb||!list.length)return list;c
   const M=new Map((data||[]).map(r=>[r.id,r]));let gone=0;const out=[];list.forEach(x=>{const r=M.get(x.t.id);if(!r){gone++;return}const t={...r.data,id:r.id};S.d.actions.set(r.id,t);setVer('actions',r.id,r.updated_at,true);if(ipClosed(t)||t.variation_ref!==x.t.variation_ref){gone++;return}out.push({...x,t})});
   if(gone){toast(gone+' tarea'+(gone===1?'':'s')+' ya no estaba'+(gone===1?'':'n')+' pendiente'+(gone===1?'':'s')+' (alguien la publicó o cambió): no se descarga'+(gone===1?'':'n')+'.',8000);rerender()}return out}
 async function ipDownload(list){list=await ipFresh(list);const go=list.filter(x=>ipFile(x.t));if(!go.length){if(list.length)toast('Nada que descargar: esas tareas no tienen vídeo asignado');return}let n=0,links=0;
-  for(const x of go){const f=ipFile(x.t);if(f.path&&S.sb){const {data}=await S.sb.storage.from(FILE_BUCKET).createSignedUrl(f.path,600,{download:x.name});if(data&&data.signedUrl){const l=h('a',{href:data.signedUrl,download:x.name,style:'display:none'});document.body.append(l);l.click();setTimeout(()=>l.remove(),0);ipMarkDl(x.t.id);n++;await new Promise(r=>setTimeout(r,700))}}
+  for(const x of go){if(typeof carDl==='function'&&await carDl(x)){ipMarkDl(x.t.id);n++;continue}const f=ipFile(x.t);if(f.path&&S.sb){const {data}=await S.sb.storage.from(FILE_BUCKET).createSignedUrl(f.path,600,{download:x.name});if(data&&data.signedUrl){const l=h('a',{href:data.signedUrl,download:x.name,style:'display:none'});document.body.append(l);l.click();setTimeout(()=>l.remove(),0);ipMarkDl(x.t.id);n++;await new Promise(r=>setTimeout(r,700))}}
     else{links++;window.open(String(f.url).replace(/([?&])raw=1/,'$1dl=1'),'_blank','noopener');ipMarkDl(x.t.id);await new Promise(r=>setTimeout(r,700))}}
   rerender();toast(n+' vídeo'+(n===1?'':'s')+' descargado'+(n===1?'':'s')+(links?' · '+links+' abierto'+(links===1?'':'s')+' como enlace (Drive/Dropbox, no se pueden renombrar)':'')+'. Si el navegador pregunta, permite descargas múltiples.',7000)}
 const ipKind=t=>t.trial_reels?'TR':'NR';
@@ -2318,7 +2320,7 @@ const varFile=v=>v&&(v.file||v.edited_drive||(srcOf(v)||{}).edited_drive)||null;
 const varHas=v=>!!(v&&(varStFile(v)||varFile(v)));
 const vOff=v=>!varStFile(v)&&!!(srcOf(v)||{}).edited_thumb;
 function thumb(v){const w=varDupWarn(v);if(w)return h('span',{title:w,'aria-label':w},'⚠️');const sf=varStFile(v);const c=v&&srcOf(v);const tn=c&&c.edited_thumb;if(tn)return h('img',{src:tn,alt:'',loading:'lazy'});const u=sf&&isVideo(sf)?(sf.url||signedUrl(sf.path)):null;if(u)return vthNode(sf.path||sf.url,u);if(sf)return'▶';const f=varFile(v);const id=driveId(f);if(!f)return'＋';if(id){const im=h('img',{src:'https://drive.google.com/thumbnail?id='+id+'&sz=w120',alt:'',loading:'lazy',referrerpolicy:'no-referrer'});im.addEventListener('error',()=>im.replaceWith('▶'));return im}return'▶'}
-function playVar(v){const sf=varStFile(v);if(sf&&(S.sb||sf.url)){(sf.url&&!sf.path?Promise.resolve({data:{signedUrl:sf.url}}):S.sb.storage.from(FILE_BUCKET).createSignedUrl(sf.path,3600)).then(({data})=>{if(!data||!data.signedUrl)return playLink(v);const lk=varFile(v);
+function playVar(v){if(typeof carPlay==='function'&&carPlay(v))return;const sf=varStFile(v);if(sf&&(S.sb||sf.url)){(sf.url&&!sf.path?Promise.resolve({data:{signedUrl:sf.url}}):S.sb.storage.from(FILE_BUCKET).createSignedUrl(sf.path,3600)).then(({data})=>{if(!data||!data.signedUrl)return playLink(v);const lk=varFile(v);
     openModal(h('div',{class:'dlg',style:'width:min(520px,100%)'},h('h2',null,v.name+(sf.name?' · '+sf.name:''),h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),isVideo(sf)?h('video',{src:data.signedUrl,controls:true,autoplay:true,playsinline:true,style:'width:100%;max-height:70vh;background:#000'}):h('img',{src:data.signedUrl,alt:'',style:'width:100%;max-height:70vh;object-fit:contain;background:#000'}),
       h('div',{style:'margin-top:8px;display:flex;gap:14px;flex-wrap:wrap'},h('a',{href:'#',onclick:e=>{e.preventDefault();downloadFile(sf)}},'Descargar ⬇'),lk?h('a',{href:lk,target:'_blank',rel:'noopener'},(/dropbox/i.test(lk)?'Abrir en Dropbox':'Abrir link')+' ↗'):null)))});return}
   playLink(v)}
@@ -2764,7 +2766,7 @@ function zSlots(days){const DEF=['11:00','15:00','19:00','21:00','13:00','17:00'
   const idx={};return days.map(d=>{const i=idx[d]||0;idx[d]=i+1;return out[d][i]})}
 const zTzSel=()=>h('select',{'aria-label':'Zona horaria'},Object.entries(ZTZ).map(([k,l])=>h('option',{value:k},'Hora de '+l)));
 function zWhenErr(d,tm,tz){if(!d||!tm)return 'Falta el día o la hora.';const at=zUtc(d+'T'+tm,tz);if(at<Date.now()+5*60000)return 'Esa hora ya ha pasado o está a menos de 5 minutos.';if(at>Date.now()+13*864e5)return 'Como mucho 13 días vista.';return ''}
-const zEligible=x=>zAcc(x)&&x.status==='To Do'&&x.variation_ref&&!x.zernio_post_id&&!x.post_link&&POST_TYPES.includes(x.action_type);
+const zEligible=x=>zAcc(x)&&x.status==='To Do'&&x.variation_ref&&!x.zernio_post_id&&!x.post_link&&POST_TYPES.includes(x.action_type)&&!(typeof carIsPack==='function'&&carIsPack(x));
 const zPdLine=x=>{const p=postDescOf(POST_OV.instructions.calc(x));return h('div',{style:'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(p?'color:var(--text2)':'color:var(--danger)')},p?'📝 '+p.split('\n')[0]:'⚠️ Sin POST DESCRIPTION')};
 /* una tarea: publicarla ya o programarla (día y hora) */
 function zPostDlg(t){const a=zAcc(t),v=pvOf(t);if(!a||!v)return toast('Falta la cuenta conectada o la variación');
