@@ -1,8 +1,8 @@
 /* Eleve Creators CRM · Revisión (beta) → Long Form (YouTube). Se carga antes del script principal.
    El editor entrega en «Edited Content» el vídeo y varias propuestas de miniatura (imágenes). Aquí se revisa cada vídeo largo:
    se elige la miniatura, se escriben título y descripción, y se aprueba o se devuelve al editor.
-   Se guarda en la tarea: yt_thumb (archivo elegido), yt_title, yt_desc. Al aprobar, los tres se añaden a las instrucciones
-   para que quien publique los tenga en su tarea de posting. */
+   Se guarda en la tarea: yt_thumb (archivo elegido), yt_title, yt_desc. Al aprobar se copian a las variaciones del vídeo
+   y salen como columnas propias en Posting → YouTube → Long Form. */
 const LF_TYPES=['Youtube','Youtube Long Form'];const LF_MARK='**PUBLICACIÓN EN YOUTUBE**';
 const lf={on:false,play:{}};
 const isLF=r=>!!r&&LF_TYPES.includes(r.type);
@@ -11,9 +11,24 @@ const lfVids=r=>anyFiles(r).filter(isVideo);const lfThumbs=r=>anyFiles(r).filter
 function lfMissing(r){const m=[];if(!lfVids(r).length&&!String(r.edited_drive||'').trim())m.push('el vídeo editado');const T=lfThumbs(r);if(!T.length)m.push('las miniaturas');else if(!T.some(a=>fKey(a)===r.yt_thumb))m.push('elegir miniatura');
   if(!String(r.yt_title||'').trim())m.push('el título');if(!String(r.yt_desc||'').trim())m.push('la descripción');return m}
 function lfApprove(id){const r=S.d.content.get(id);if(!r)return;const m=lfMissing(r);if(m.length)return toast('Falta: '+m.join(', '),5000);
-  const th=lfThumbs(r).find(a=>fKey(a)===r.yt_thumb);const base=String(r.instructions||'').split('\n\n'+LF_MARK)[0].split(LF_MARK)[0].trimEnd();
-  const blk=LF_MARK+'\nTítulo: '+String(r.yt_title).trim()+'\nMiniatura: '+(th?th.name:'—')+'\nDescripción:\n'+String(r.yt_desc).trim();
-  const res=put('content',id,{...r,instructions:(base?base+'\n\n':'')+blk,status:'Approved',status_changed:today()});if(res&&res.blocked)return;toast('Vídeo aprobado');rerender()}
+  /* si una versión anterior dejó el bloque en las instrucciones, se quita: título, descripción y miniatura van en sus propios campos */
+  const ins=String(r.instructions||'');const base=ins.includes(LF_MARK)?ins.split(LF_MARK)[0].trimEnd():ins;
+  const res=put('content',id,{...r,instructions:base||null,status:'Approved',status_changed:today()});if(res&&res.blocked)return;lfSyncVars(id);toast('Vídeo aprobado');rerender()}
+/* copia título, descripción y miniatura a las variaciones del vídeo: quien publica los ve en su tarea aunque no tenga acceso a la tarea de contenido */
+function lfSyncVars(id){const c=S.d.content.get(id);if(!c||!isLF(c))return 0;const th=lfThumbs(c).find(a=>fKey(a)===c.yt_thumb)||null;let n=0;
+  rows('variations').filter(v=>v.content_ref===id||(v.model===c.model&&v.content_id&&v.content_id===c.content_id)).forEach(v=>{if(v.yt_title===c.yt_title&&v.yt_desc===c.yt_desc&&fKey(v.yt_thumb_file)===fKey(th))return;put('variations',v.id,{...v,yt_title:c.yt_title||null,yt_desc:c.yt_desc||null,yt_thumb_file:th},true);n++});return n}
+/* ---------- Posting → YouTube → Long Form ---------- */
+const lfIsVar=v=>!!v&&LF_TYPES.includes(v.type);
+const lfIsTask=t=>!!t&&(!!t.long_form||lfIsVar(t.variation_ref&&S.d.variations.get(t.variation_ref)));
+function lfInfo(t){const v=t&&t.variation_ref&&S.d.variations.get(t.variation_ref);if(!v)return {};const c=srcOf(v);const th=(c&&lfThumbs(c).find(a=>fKey(a)===c.yt_thumb))||v.yt_thumb_file||null;return {title:(c&&c.yt_title)||v.yt_title||'',desc:(c&&c.yt_desc)||v.yt_desc||'',thumb:th}}
+function lfTextCell(txt,what){if(!txt)return h('span',{class:'muted'},'—');const stop=e=>e.stopPropagation();
+  return h('span',{style:'display:flex;gap:6px;align-items:flex-start;min-width:0'},
+    h('button',{type:'button',class:'plain',title:'Copiar '+what,'aria-label':'Copiar '+what,style:'flex:none',onclick:e=>{stop(e);copyText(txt,what[0].toUpperCase()+what.slice(1)+' copiado')},ondblclick:stop},'📋'),
+    h('span',{role:'button',tabindex:'0',title:'Clic para ver entero',style:'cursor:pointer;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:pre-wrap',ondblclick:stop,onclick:e=>{stop(e);pop(e.currentTarget,[h('div',{style:'white-space:pre-wrap;max-width:460px;max-height:60vh;overflow:auto;padding:8px;user-select:text'},txt),h('div',{class:'opt',onclick:()=>{copyText(txt,'Copiado');closePop()}},'📋 Copiar '+what)])}},txt))}
+function lfThumbCell(f){if(!f)return h('span',{class:'muted'},'—');const stop=e=>e.stopPropagation();const im=h('img',{alt:'Miniatura elegida',loading:'lazy',style:'height:44px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block;background:#0003'});
+  const dl=h('a',{download:f.name||'miniatura.jpg',target:'_blank',rel:'noopener',title:'Descargar miniatura','aria-label':'Descargar miniatura',onclick:stop,style:'text-decoration:none'},'⬇');fileSrc(f).then(u=>{if(u){im.src=u;dl.href=u}});
+  return h('span',{style:'display:inline-flex;gap:6px;align-items:center'},h('button',{type:'button',class:'plain',style:'padding:0',title:'Ver en grande','aria-label':'Ver miniatura en grande',onclick:e=>{stop(e);viewFiles([f],0)},ondblclick:stop},im),dl)}
+const lfCols=()=>({_ytthumb:C('_ytthumb','Miniatura','text',{ro:1,w:120,view:t=>lfThumbCell(lfInfo(t).thumb)}),_yttitle:C('_yttitle','Título del vídeo','text',{ro:1,w:240,calc:t=>lfInfo(t).title||null,view:t=>lfTextCell(lfInfo(t).title,'título')}),_ytdesc:C('_ytdesc','Descripción','text',{ro:1,w:300,calc:t=>lfInfo(t).desc||null,view:t=>lfTextCell(lfInfo(t).desc,'descripción')})});
 /* la llama reviewView: pinta el selector Short Form / Long Form y, si toca, la revisión de vídeos largos (devuelve true) */
 function lfGate(root){if(S.role==='model'||isMgr())return false;const nL=lfList().length;const nS=mine('content').filter(r=>r.status==='Edited'&&!isLF(r)).length;
   root.append(h('div',{class:'seg',role:'group','aria-label':'Tipo de contenido',style:'margin-bottom:10px'},h('button',{type:'button',class:lf.on?'':'on','aria-pressed':String(!lf.on),onclick:()=>{lf.on=false;rerender()}},'Short Form · '+nS),h('button',{type:'button',class:lf.on?'on':'','aria-pressed':String(lf.on),onclick:()=>{lf.on=true;rerender()}},'📺 Long Form · '+nL)));
