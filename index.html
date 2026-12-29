@@ -22,6 +22,7 @@
 <script src="/takedown.js"></script>
 <script src="/carousel.js"></script>
 <script src="/accui.js"></script>
+<script src="/longform.js"></script>
 <style>
 /* Layout idea: gold rail on the left, dark working surface, dense Airtable-like lists driven by config. */
 :root{
@@ -1124,7 +1125,7 @@ function dropVars(r){if(!r||!LIVE_ST.includes(r.status)||!r.id)return 0;const L=
 /* content moved back before Approved: remove the variations the CRM created for it that were never used */
 function retractVars(r){if(!r||LIVE_ST.includes(r.status)||!r.id)return 0;const pre='v-'+r.id+'-';let n=0;
   rows('variations').forEach(v=>{if(!String(v.id).startsWith(pre)||v.vstatus!=='Approved'||v.ig_link||v.posted||v.views)return;
-    const tasks=rows('actions').filter(t=>t.variation_ref===v.id);if(tasks.some(t=>isDone(t)))return;
+    const tasks=rows('actions').filter(t=>t.variation_ref===v.id);if(tasks.some(t=>isDone(t)||t.status==='Scheduled'))return;
     tasks.forEach(t=>put('actions',t.id,{...t,variation_ref:null},true));delQuiet('variations',v.id);n++});return n}
 /* instrucciones de un trial reel: las de su plantilla + las del vídeo original del que sale */
 function trialInstr(tpl,src){const o=src&&src.instructions?String(src.instructions):'';return [tpl?'**TRIAL REEL**\n'+tpl:null,o?'**VÍDEO ORIGINAL · '+(src.content_id||'')+'**\n'+o:null].filter(Boolean).join('\n\n')||null}
@@ -1915,7 +1916,7 @@ const calCfg=()=>PAGES.content.tabs.find(t=>t.id==='short-form').cfg;
 /* ===== Revisión (beta): muro de vídeos editados para aprobar en bloque. No sustituye a la pestaña 🎥✅ ===== */
 const rv={sel:new Set(),type:'',idx:{},focus:null,playing:null};
 const PSHORT={'Instagram':'IG','TikTok':'TT','YouTube':'YT','Twitter':'X','Facebook Page':'FB','Threads':'TH'};
-function rvList(){return mine('content').filter(r=>r.status==='Edited'&&(!rv.type||r.type===rv.type)).sort((a,b)=>String(a.due_date||'9').localeCompare(String(b.due_date||'9'))||String(a.content_id||'').localeCompare(String(b.content_id||''),'es',{numeric:true}))}
+function rvList(){return mine('content').filter(r=>r.status==='Edited'&&!(typeof isLF==='function'&&isLF(r))&&(!rv.type||r.type===rv.type)).sort((a,b)=>String(a.due_date||'9').localeCompare(String(b.due_date||'9'))||String(a.content_id||'').localeCompare(String(b.content_id||''),'es',{numeric:true}))}
 function rvNeed(r){const files=anyFiles(r);if(!files.length)return {have:0,need:1,ok:!!String(r.edited_drive||'').trim(),link:!!r.edited_drive};const need=r.reps_dont_matter?1:calcReq(r).reps;const have=orderedVids(files).length;return {have,need,ok:have>=need}}
 function rvStop(){if(rv.playing){const p=rv.playing;rv.playing=null;try{p.v.pause();p.v.removeAttribute('src');p.v.load()}catch(e){}if(p.restore)p.restore()}}
 function rvPlay(r,box){const L=anyFiles(r);if(!L.length){if(r.edited_drive)viewFiles([{url:r.edited_drive,name:'Edited Content'}],0);return}
@@ -1990,7 +1991,7 @@ function rvTheater(id0,k0,wantFs){closeViewer();rvStop();const order=rvList().ma
   document.body.classList.add('th-on');
   lbox={el,key,onclose:()=>{tok=null;document.body.classList.remove('th-on');if(fsMine)fsOff();rv.focus=cur;rerender();setTimeout(()=>{const c=document.querySelector('.rv-card[data-id="'+CSS.escape(cur)+'"]');c&&c.scrollIntoView({block:'nearest'})},60)}};
   addEventListener('keydown',key,true);document.body.append(el);if(wantFs)fsOn();show()}
-function reviewView(root){rvStop();const L=rvList();const all=mine('content').filter(r=>r.status==='Edited');[...rv.sel].forEach(id=>{const r=S.d.content.get(id);if(!r||r.status!=='Edited')rv.sel.delete(id)});
+function reviewView(root){rvStop();if(typeof lfGate==='function'&&lfGate(root))return;const L=rvList();const all=mine('content').filter(r=>r.status==='Edited'&&!(typeof isLF==='function'&&isLF(r)));[...rv.sel].forEach(id=>{const r=S.d.content.get(id);if(!r||r.status!=='Edited')rv.sel.delete(id)});
   const types=[...new Set(all.map(r=>r.type||'Short Form'))];const selIds=[...rv.sel];
   const bar=h('div',{class:'rv-bar'},h('strong',null,'Revisión · '+L.length+' editado'+(L.length===1?'':'s')),
     h('button',{type:'button',class:'chip'+(!rv.type?' on':''),onclick:()=>{rv.type='';rerender()}},'Todo ('+all.length+')'),
@@ -2207,7 +2208,7 @@ function scrapeDlg(){const L=rows('inspo').filter(r=>r.to_scrape);const n=h('inp
 function varAccPick(anchor,v){if(!canEdit())return toast('Solo un admin puede reasignar');const col={k:'accounts',t:'select',l:'Accounts',acc:1};
   pickPop(anchor,col,{col:'variations'},arr(v.accounts),false,vals=>{const lab=vals[0];if(!lab)return;const a=accFind(lab);if(!a)return;const cur=S.d.variations.get(v.id)||v;if(cur.account_id===a.id)return;
     if(a.platform!=='Instagram'&&cur.trial_reels)toast('Ojo: los Trial Reels solo existen en Instagram');
-    rows('actions').filter(t=>t.variation_ref===v.id&&!isDone(t)).forEach(t=>put('actions',t.id,{...t,variation_ref:null,variation_id:null},true));
+    if(rows('actions').some(t=>t.variation_ref===v.id&&(isDone(t)||t.status==='Scheduled')))return toast('Esta variación ya está programada o publicada en una tarea: no se puede mover a otra cuenta.',6000);rows('actions').filter(t=>t.variation_ref===v.id&&!isDone(t)).forEach(t=>put('actions',t.id,{...t,variation_ref:null,variation_id:null},true));
     put('variations',v.id,{...cur,accounts:[accLabel(a)],account_id:a.id,platform:a.platform});toast('Variación movida a '+a.name);rerender()})}
 /* ---------- daily posting tasks (today only, deterministic ids) ---------- */
 function delQuiet(c,id){S.d[c].delete(id);if(S.mode==='sb')S.sb.from('docs').delete().eq('col',c).eq('id',String(id)).then(()=>{});else if(S.mode==='local')saveLocal(c)}
