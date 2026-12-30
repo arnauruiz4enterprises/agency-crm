@@ -313,6 +313,7 @@ table.simple th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;col
 .day>h3{margin:0;padding:8px 12px;font-size:13px;display:flex;justify-content:space-between;background:var(--band)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;padding:6px}
 .cards:empty{display:none}
+.lrow.leaving>.t{box-shadow:inset 3px 0 0 var(--accent)}
 .card{background:var(--band);border-left:3px solid var(--accent);padding:8px 10px;cursor:pointer}
 .card:hover{background:var(--hover)}
 .card b{display:block}.card small{color:var(--text2)}
@@ -1650,7 +1651,16 @@ function listView(cfg,key,root){
   const sorts=vs.sort.map(s=>({...s,ord:ord(s.k)}));
   const cmp=(a,b)=>{for(const s of sorts){let x=a[s.k],y=b[s.k];if(Array.isArray(x))x=x[0];if(Array.isArray(y))y=y[0];if(x==null&&y==null)continue;if(x==null||x==='')return 1;if(y==null||y==='')return-1;let r;if(s.ord)r=s.ord(x)-s.ord(y);else if(typeof x==='number'&&typeof y==='number')r=x-y;else if(typeof x==='boolean'||typeof y==='boolean')r=(x?1:0)-(y?1:0);else r=String(x).localeCompare(String(y),undefined,{numeric:true});if(r)return r*s.dir}
     return(+a.sid||0)-(+b.sid||0)||String(a[cfg.primary]||'').localeCompare(String(b[cfg.primary]||''),undefined,{numeric:true})};
+  /* FILAS QUIETAS: con una celda seleccionada en esta tabla, cambiar un valor no hace que la fila desaparezca ni salte de grupo
+     (así se puede copiar y pegar en las demás). Para ordenar y agrupar se usa la foto de antes del cambio; se pinta el dato actual.
+     Al soltar la selección (clic fuera, Esc, otra tabla u otra página) la tabla se recoloca. */
+  const hsig=JSON.stringify([vs.f,vs.group,vs.sort,cfg.global?'':st.model,cfg.holdSig||'']);const snap=HOLD.get(key);const held=!!(GS&&GS.key===key&&snap&&snap.sig===hsig);const moved=new Set();
+  if(held){const nat=new Map(data.map(r=>[r.id,r]));const lk=[...vs.group,...vs.sort.map(s=>s.k)];const val=(r,k)=>{const c=byK[k];return JSON.stringify((c&&c.calc?c.calc(r):r[k])??null)};
+    snap.rows.forEach((old,id)=>{const cur=S.d[cfg.col].get(id);if(!cur)return;if(!nat.has(id)||lk.some(k=>val(old,k)!==val(cur,k)))moved.add(id)});
+    data=data.map(r=>snap.rows.get(r.id)||r);snap.rows.forEach((old,id)=>{if(!nat.has(id)&&S.d[cfg.col].has(id))data.push(old)})}
   data.sort(cmp);
+  HOLD.set(key,{sig:hsig,rows:new Map(data.map(r=>[r.id,(held&&snap.rows.get(r.id))||{...r}]))});if(moved.size)LEAVING.add(key);
+  const now=r=>S.d[cfg.col].get(r.id)||r;
   if(!S.loaded){root.append(h('div',{class:'empty'},'Cargando datos…'));return}
   if(!cfg.global&&!model()){root.append(h('div',{class:'empty'},'No creators yet. Add your first creator in Model Allocation to start.'));return}
   const W=(k,d)=>(vs.widths&&vs.widths[k])||d;const colsCss=()=>'34px '+W('_p',cfg.pw||260)+'px '+cfg.cols.map(c=>W(c.k,c.w||140)+'px').join(' ');
@@ -1662,7 +1672,7 @@ function listView(cfg,key,root){
   const vis=data.slice(0,vs.limit).map(r=>r.id);const allOn=vis.length&&vis.every(id=>vs.sel.has(id));
   lv.append(h('div',{class:'lhead'},h('div',{class:'selc'},h('input',{type:'checkbox','aria-label':'Seleccionar todos',checked:!!allOn,onchange:e=>{vis.forEach(id=>e.target.checked?vs.sel.add(id):vs.sel.delete(id));rerender()}})),h('div',{title:pc.l},h('span',{class:'hl'},pc.l),rsz('_p',cfg.pw||260)),cfg.cols.map(c=>h('div',{title:c.ro?'Solo lectura':c.l},h('span',{class:'hl'},(c.ro?'🔒 ':'')+c.l),rsz(c.k,c.w||140)))));
   let shown=0;const sums=cfg.cols.filter(c=>c.sum);
-  const drawRow=r=>{if(shown>=vs.limit)return;shown++;const row=h('div',{class:'lrow'+(vs.sel.has(r.id)?' picked':'')+(st.editRow===r.id?' editing':''),'data-id':r.id,oncontextmenu:e=>{const cd=e.target.closest('.cell[data-k]');rowMenu(e,cfg,r,cd?cfg.cols.find(c=>c.k===cd.dataset.k):null,vs)}},h('div',{class:'cell selc'},h('input',{type:'checkbox','aria-label':'Seleccionar '+(r[cfg.primary]||''),checked:vs.sel.has(r.id),onchange:e=>{e.target.checked?vs.sel.add(r.id):vs.sel.delete(r.id);rerender()}})),h('div',{class:'t','data-k':cfg.primary},h('span',{class:'nm'},cfg.col==='accounts'?platIcon(r.platform):null,h('span',{class:cfg.col==='accounts'?'acc-open':null,title:cfg.col==='accounts'?'Clic: abrir la ficha · Doble clic: cambiar el nombre':null,onclick:cfg.col==='accounts'?(e=>accNameClick(e,r.id,()=>openRec(r))):null,ondblclick:cfg.col==='accounts'?(e=>accNameDbl(e,r.id)):null},r[cfg.primary]||'(untitled)')),h('button',{type:'button','aria-label':'Expand record',onclick:()=>openRec(r)},'⤢')),
+  const drawRow=old=>{if(shown>=vs.limit)return;shown++;const r=now(old);const row=h('div',{title:moved.has(r.id)?'Se recoloca al hacer clic fuera de la tabla':null,class:'lrow'+(moved.has(r.id)?' leaving':'')+(vs.sel.has(r.id)?' picked':'')+(st.editRow===r.id?' editing':''),'data-id':r.id,oncontextmenu:e=>{const cd=e.target.closest('.cell[data-k]');rowMenu(e,cfg,r,cd?cfg.cols.find(c=>c.k===cd.dataset.k):null,vs)}},h('div',{class:'cell selc'},h('input',{type:'checkbox','aria-label':'Seleccionar '+(r[cfg.primary]||''),checked:vs.sel.has(r.id),onchange:e=>{e.target.checked?vs.sel.add(r.id):vs.sel.delete(r.id);rerender()}})),h('div',{class:'t','data-k':cfg.primary},h('span',{class:'nm'},cfg.col==='accounts'?platIcon(r.platform):null,h('span',{class:cfg.col==='accounts'?'acc-open':null,title:cfg.col==='accounts'?'Clic: abrir la ficha · Doble clic: cambiar el nombre':null,onclick:cfg.col==='accounts'?(e=>accNameClick(e,r.id,()=>openRec(r))):null,ondblclick:cfg.col==='accounts'?(e=>accNameDbl(e,r.id)):null},r[cfg.primary]||'(untitled)')),h('button',{type:'button','aria-label':'Expand record',onclick:()=>openRec(r)},'⤢')),
       cfg.cols.map(c=>{const isCur=st.cur&&st.cur.key===key&&st.cur.id===r.id&&st.cur.k===c.k;const td=h('div',{class:'cell'+(c.ro?' ro':'')+(isCur?' cur':''),'data-k':c.k,'data-e':c.ro?null:'1',title:c.ro?null:'Doble clic (o Enter) para editar',onclick:()=>{document.querySelectorAll('.cell.cur').forEach(x=>x.classList.remove('cur'));td.classList.add('cur');st.cur={key,id:r.id,k:c.k}},ondblclick:e=>{if(e.target.tagName==='A'||e.target.tagName==='INPUT')return;editCell(td,c,r,cfg)}},h('span',{class:'lbl'},c.l),h('span',null,cellView(c,r)));return td}));lv.append(row)};
   const order=k=>{const o=ord(k);return o||(()=>0)};
   const walk=(list,depth,path)=>{if(depth>=vs.group.length){list.forEach(drawRow);return}
@@ -2642,7 +2652,8 @@ function noteDlg(a,d0){const d=h('input',{type:'date',value:d0,id:'nt_d'}),t=h('
   openModal(h('form',{class:'dlg',style:'width:min(440px,100%)',onsubmit:e=>{e.preventDefault();if(!t.value.trim())return;patch('accounts',a.id,{chart_notes:[...arr(a.chart_notes),{date:d.value,text:t.value.trim()}]});closeModal();renderAccDrawer()}},h('h2',null,'Nota en el gráfico',h('button',{type:'button',onclick:closeModal,'aria-label':'Cerrar'},'✕')),h('div',{class:'f'},h('label',{for:'nt_d'},'Día'),d),h('div',{class:'f'},h('label',{for:'nt_t'},'Nota'),t),h('div',{class:'acts'},h('button',{type:'button',onclick:closeModal},'Cancelar'),h('button',{type:'submit',class:'btn-acc'},'Añadir'))))}
 
 /* ---------- copiar y pegar celdas (como Airtable/Excel) ---------- */
-const GRID={};let GS=null,gDrag=false,gUndo=[];const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
+const GRID={};let GS=null,gDrag=false,gUndo=[];
+const HOLD=new Map(),LEAVING=new Set();let holdT=null,holdPage='';const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
 const gLv=key=>document.querySelector('.lv[data-key="'+CSS.escape(key)+'"]');
 const gRows=lv=>[...lv.querySelectorAll('.lrow[data-id]')];
 const gCols=lv=>{const r=lv.querySelector('.lrow[data-id]');return r?[...r.querySelectorAll(':is(.cell,.t)[data-k]')].map(c=>c.dataset.k):[]};
@@ -2670,6 +2681,10 @@ document.addEventListener('mousedown',e=>{if(e.button!==0)return;const x=gCell(e
   GS={key:x.key,a:{id:x.id,k:x.k},b:{id:x.id,k:x.k}};gDrag=true;paintSel()},true);
 document.addEventListener('mouseover',e=>{if(!gDrag||!GS||GS.picks)return;const x=gCell(e.target);if(!x||x.key!==GS.key)return;if(GS.b.id===x.id&&GS.b.k===x.k)return;GS.b={id:x.id,k:x.k};window.getSelection&&window.getSelection().removeAllRanges();paintSel()});
 document.addEventListener('mouseup',()=>{gDrag=false});
+/* recoloca las tablas cuya selección se ha soltado; espera para no romper un doble clic ni cerrar un desplegable abierto */
+function holdRelease(){clearTimeout(holdT);if(![...LEAVING].some(k=>!GS||GS.key!==k))return;holdT=setTimeout(()=>{if(gBusy())return holdRelease();if([...LEAVING].some(k=>!GS||GS.key!==k))rerender()},450)}
+document.addEventListener('mouseup',()=>holdRelease());
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!GS||gBusy()||document.querySelector('.csel'))return;GS=null;paintSel();document.querySelectorAll('.cell.cur').forEach(x=>x.classList.remove('cur'));st.cur=null;holdRelease()});
 const gTyping=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)};
 const gBusy=()=>gTyping()||popEl||longEl||$('#modal').classList.contains('on')||(typeof lbox!=='undefined'&&lbox)||(typeof filesEl!=='undefined'&&filesEl);
 function gColDef(key,k){const g=GRID[key];return g&&g.cols[k]}
@@ -2883,7 +2898,7 @@ function postingView(node,root){const plats=PPLAT[node.id];const secs=postSectio
   secs.forEach(sc=>{const list=all.filter(t=>inSec(t,sc));const ids=new Set(list.map(t=>t.id));const el=h('section',{class:'psec',id:'ps-'+sc.id},h('h2',null,sc.label,h('small',null,list.length+' record'+(list.length===1?'':'s')),sc.via==='Zernio'&&sc.kind==='post'&&zOk()?h('button',{type:'button',class:'btn-acc',style:'margin-left:12px;padding:4px 12px;font-size:12px;vertical-align:middle',onclick:()=>zBulkDlg(list)},'▶ Publicar / programar todas'):null));root.append(el);
     const by=Object.fromEntries([...actionsCols,...P_EXTRA].map(c=>[c.k,c]));Object.assign(by,POST_OV);
     let ck=P_COLS[node.id==='ig'&&sc.type==='Post Story'?(sc.via==='Zernio'?'storyz':'story'):sc.kind];if(sc.kind==='health'&&!plats.includes('Twitter'))ck=ck.filter(k=>k!=='_shadow');if(node.id==='suspended')ck=[...ck.slice(0,4),'_plat',...ck.slice(4)];
-    listView({col:'actions',noun:'content',primary:'name',pw:190,global:true,cols:ck.map(k=>({...by[k],...(P_W[k]?{w:P_W[k]}:{}),...(k==='model_name'?{hide:1}:{}),...(node.id==='yt'&&k==='post_link'?{l:'YouTube Link'}:{}),...(sc.long&&k==='variation_id'?{l:'Vídeo'}:{})})),scope:t=>ids.has(t.id),filters:[],group:['due','model_name'],noStick:true,noFilter:true,onNew:p=>postNewDlg(sc,plats,p)},'posting/'+node.id+'/'+sc.id,el)})}
+    listView({col:'actions',noun:'content',primary:'name',pw:190,global:true,cols:ck.map(k=>({...by[k],...(P_W[k]?{w:P_W[k]}:{}),...(k==='model_name'?{hide:1}:{}),...(node.id==='yt'&&k==='post_link'?{l:'YouTube Link'}:{}),...(sc.long&&k==='variation_id'?{l:'Vídeo'}:{})})),scope:t=>ids.has(t.id),filters:[],group:['due','model_name'],noStick:true,noFilter:true,holdSig:JSON.stringify(F),onNew:p=>postNewDlg(sc,plats,p)},'posting/'+node.id+'/'+sc.id,el)})}
 
 /* ---------- link pages ---------- */
 const LBV2=()=>!!(window.LB_ENGINE_V2||window.LB_FUNNEL_STAGING);
@@ -3577,6 +3592,7 @@ const crmLink=()=>pubOrigin()+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
+  {const p=st.route+'/'+(st.tab||'');if(p!==holdPage){holdPage=p;GS=null;HOLD.clear()}LEAVING.clear()}
   if(VIEW_AS&&!$('#vabar'))document.body.append(h('div',{id:'vabar',role:'status',style:'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;background:#f5b301;color:#111;font:600 12px/1.2 system-ui,sans-serif;padding:6px 10px 6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;max-width:94vw;white-space:nowrap'},h('span',{style:'overflow:hidden;text-overflow:ellipsis'},'👁 Vista previa: '+(VIEW_AS.name||'')+' ('+roleLbl(VIEW_AS.role)+') · no se guarda nada'),h('button',{type:'button',style:'all:unset;cursor:pointer;font-weight:800;padding:0 4px','aria-label':'Cerrar vista previa',onclick:vaClose},'✕')));
   if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}try{setAppMeta()}catch(e){}}
   else if(APP_SLUG){const mm=rows('models').find(x=>mSlug(x)===APP_SLUG);if(mm)st.model=mm.id;st.route='modelapp'}
