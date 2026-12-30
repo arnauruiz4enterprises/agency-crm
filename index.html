@@ -23,6 +23,7 @@
 <script src="/carousel.js"></script>
 <script src="/accui.js"></script>
 <script src="/longform.js"></script>
+<script src="/maccess.js"></script>
 <style>
 /* Layout idea: gold rail on the left, dark working surface, dense Airtable-like lists driven by config. */
 :root{
@@ -3221,6 +3222,7 @@ function modelApp(v){
       const NA=list.filter(toFix).length;g.append(h('button',{type:'button',class:'ma-card',style:'--c:'+p.color,onclick:()=>maNav({screen:'list',plat:p.id,tab:'past',f:{}})},h('div',{class:'ma-badges'},NA?h('span',{class:'ma-badge'},NA+' a corregir'):null,L?h('span',{class:'ma-badge'},L+' atrasados'):null,F?h('span',{class:'ma-badge f'},F+' futuros'):null),h('div',{class:'ma-ico'},p.icon),h('div',{class:'t'},p.label),h('div',{class:'n'},list.length),h('div',{class:'s'},list.length+' pendientes')))});
     w.append(g);
     if(!pend.length)w.append(h('p',{class:'ma-note'},'Sin contenido pendiente. Aparece aquí cuando en el CRM una tarea pasa a "Instructions Added".'));
+    if(m.acc_codes&&typeof maAccess==='function')w.append(h('div',{class:'ma-h'},'Acceso cuentas'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'access'})},'🔐  Acceso cuentas',h('span',{class:'ar'},'›')));
     w.append(h('div',{class:'ma-h'},'Tutoriales'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'tutorials'})},'🎓  Tutoriales',h('span',{class:'ar'},'›')),
       h('div',{class:'ma-h'},'Mis propuestas'),h('button',{type:'button',class:'ma-row',onclick:()=>maNav({screen:'proposals'})},'✨  Mis Propuestas',h('span',{class:'ar'},'›')));
     root.append(h('button',{type:'button',class:'ma-fab',onclick:()=>{ma.extra={step:1};rerender()}},'✨ Contenido Extra'));
@@ -3263,6 +3265,8 @@ function modelApp(v){
     const rb=refBox(r);if(rb)w.append(rb);
     /* con carpeta de Drive, la tarea se entrega solo por Drive: no se ofrece adjuntar (salvo que ya hubiera archivos adjuntos) */
     if(!ofDrive(r)||rawState(r).n)w.append(maUploadBox(r,m));
+  }else if(ma.screen==='access'&&m.acc_codes&&typeof maAccess==='function'){
+    root.append(top(back(()=>maNav({screen:'home'})),'Acceso cuentas'),w);maAccess(w,m);
   }else if(ma.screen==='tutorials'){
     const tut=rows('tutorials').sort((a,b)=>(+a.order||0)-(+b.order||0));
     root.append(top(back(()=>maNav({screen:'home'})),'Tutoriales'),w);w.append(h('div',{style:'height:14px'}));
