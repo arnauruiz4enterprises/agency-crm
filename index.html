@@ -1655,15 +1655,13 @@ function listView(cfg,key,root){
      (así se puede copiar y pegar en las demás). Para ordenar y agrupar se usa la foto de antes del cambio; se pinta el dato actual.
      Al soltar la selección (clic fuera, Esc, otra tabla u otra página) la tabla se recoloca. */
   const hsig=JSON.stringify([vs.f,vs.group,vs.sort,cfg.global?'':st.model,cfg.holdSig||'']);const snap=HOLD.get(key);const held=!!(GS&&GS.key===key&&snap&&snap.sig===hsig);const moved=new Set();
+  /* solo se quedan quietas las filas que tienen una celda seleccionada ahora mismo (HSEL); las demás van ya a su sitio */
+  const keep=id=>held&&HSEL.has(id)&&snap.rows.get(id)||null;
   if(held){const nat=new Map(data.map(r=>[r.id,r]));const lk=[...vs.group,...vs.sort.map(s=>s.k)];const val=(r,k)=>{const c=byK[k];return JSON.stringify((c&&c.calc?c.calc(r):r[k])??null)};
-    if(cfg.col==='actions')snap.rows.forEach((old,id)=>{const cur=S.d[cfg.col].get(id);
-      if(!cur||!CLOSED_ST.includes(cur.status)||cur.status===old.status||holdCopy===key){CLOSING.delete(id);return}
-      if(!CLOSING.has(id))CLOSING.set(id,Date.now());const left=CLOSE_MS-(Date.now()-CLOSING.get(id));
-      if(left<=0||GS.a.id!==id){snap.rows.delete(id);CLOSING.delete(id)}else closeFlush(left+20)});
-    snap.rows.forEach((old,id)=>{const cur=S.d[cfg.col].get(id);if(!cur)return;if(!nat.has(id)||lk.some(k=>val(old,k)!==val(cur,k)))moved.add(id)});
-    data=data.map(r=>snap.rows.get(r.id)||r);snap.rows.forEach((old,id)=>{if(!nat.has(id)&&S.d[cfg.col].has(id))data.push(old)})}
+    HSEL.forEach(id=>{const old=snap.rows.get(id),cur=S.d[cfg.col].get(id);if(!old||!cur)return;if(!nat.has(id)||lk.some(k=>val(old,k)!==val(cur,k)))moved.add(id)});
+    data=data.map(r=>keep(r.id)||r);HSEL.forEach(id=>{const old=snap.rows.get(id);if(old&&!nat.has(id)&&S.d[cfg.col].has(id))data.push(old)})}
   data.sort(cmp);
-  HOLD.set(key,{sig:hsig,rows:new Map(data.map(r=>[r.id,(held&&snap.rows.get(r.id))||{...r}]))});if(moved.size)LEAVING.add(key);
+  HOLD.set(key,{sig:hsig,rows:new Map(data.map(r=>[r.id,keep(r.id)||{...r}]))});if(moved.size)LEAVING.set(key,moved);
   const now=r=>S.d[cfg.col].get(r.id)||r;
   if(!S.loaded){root.append(h('div',{class:'empty'},'Cargando datos…'));return}
   if(!cfg.global&&!model()){root.append(h('div',{class:'empty'},'No creators yet. Add your first creator in Model Allocation to start.'));return}
@@ -1676,7 +1674,7 @@ function listView(cfg,key,root){
   const vis=data.slice(0,vs.limit).map(r=>r.id);const allOn=vis.length&&vis.every(id=>vs.sel.has(id));
   lv.append(h('div',{class:'lhead'},h('div',{class:'selc'},h('input',{type:'checkbox','aria-label':'Seleccionar todos',checked:!!allOn,onchange:e=>{vis.forEach(id=>e.target.checked?vs.sel.add(id):vs.sel.delete(id));rerender()}})),h('div',{title:pc.l},h('span',{class:'hl'},pc.l),rsz('_p',cfg.pw||260)),cfg.cols.map(c=>h('div',{title:c.ro?'Solo lectura':c.l},h('span',{class:'hl'},(c.ro?'🔒 ':'')+c.l),rsz(c.k,c.w||140)))));
   let shown=0;const sums=cfg.cols.filter(c=>c.sum);
-  const drawRow=old=>{if(shown>=vs.limit)return;shown++;const r=now(old);const row=h('div',{title:moved.has(r.id)?'Se recoloca al hacer clic fuera de la tabla':null,class:'lrow'+(moved.has(r.id)?' leaving':'')+(vs.sel.has(r.id)?' picked':'')+(st.editRow===r.id?' editing':''),'data-id':r.id,oncontextmenu:e=>{const cd=e.target.closest('.cell[data-k]');rowMenu(e,cfg,r,cd?cfg.cols.find(c=>c.k===cd.dataset.k):null,vs)}},h('div',{class:'cell selc'},h('input',{type:'checkbox','aria-label':'Seleccionar '+(r[cfg.primary]||''),checked:vs.sel.has(r.id),onchange:e=>{e.target.checked?vs.sel.add(r.id):vs.sel.delete(r.id);rerender()}})),h('div',{class:'t','data-k':cfg.primary},h('span',{class:'nm'},cfg.col==='accounts'?platIcon(r.platform):null,h('span',{class:cfg.col==='accounts'?'acc-open':null,title:cfg.col==='accounts'?'Clic: abrir la ficha · Doble clic: cambiar el nombre':null,onclick:cfg.col==='accounts'?(e=>accNameClick(e,r.id,()=>openRec(r))):null,ondblclick:cfg.col==='accounts'?(e=>accNameDbl(e,r.id)):null},r[cfg.primary]||'(untitled)')),h('button',{type:'button','aria-label':'Expand record',onclick:()=>openRec(r)},'⤢')),
+  const drawRow=old=>{if(shown>=vs.limit)return;shown++;const r=now(old);const row=h('div',{title:moved.has(r.id)?'Se recoloca al quitar la selección de esta fila':null,class:'lrow'+(moved.has(r.id)?' leaving':'')+(vs.sel.has(r.id)?' picked':'')+(st.editRow===r.id?' editing':''),'data-id':r.id,oncontextmenu:e=>{const cd=e.target.closest('.cell[data-k]');rowMenu(e,cfg,r,cd?cfg.cols.find(c=>c.k===cd.dataset.k):null,vs)}},h('div',{class:'cell selc'},h('input',{type:'checkbox','aria-label':'Seleccionar '+(r[cfg.primary]||''),checked:vs.sel.has(r.id),onchange:e=>{e.target.checked?vs.sel.add(r.id):vs.sel.delete(r.id);rerender()}})),h('div',{class:'t','data-k':cfg.primary},h('span',{class:'nm'},cfg.col==='accounts'?platIcon(r.platform):null,h('span',{class:cfg.col==='accounts'?'acc-open':null,title:cfg.col==='accounts'?'Clic: abrir la ficha · Doble clic: cambiar el nombre':null,onclick:cfg.col==='accounts'?(e=>accNameClick(e,r.id,()=>openRec(r))):null,ondblclick:cfg.col==='accounts'?(e=>accNameDbl(e,r.id)):null},r[cfg.primary]||'(untitled)')),h('button',{type:'button','aria-label':'Expand record',onclick:()=>openRec(r)},'⤢')),
       cfg.cols.map(c=>{const isCur=st.cur&&st.cur.key===key&&st.cur.id===r.id&&st.cur.k===c.k;const td=h('div',{class:'cell'+(c.ro?' ro':'')+(isCur?' cur':''),'data-k':c.k,'data-e':c.ro?null:'1',title:c.ro?null:'Doble clic (o Enter) para editar',onclick:()=>{document.querySelectorAll('.cell.cur').forEach(x=>x.classList.remove('cur'));td.classList.add('cur');st.cur={key,id:r.id,k:c.k}},ondblclick:e=>{if(e.target.tagName==='A'||e.target.tagName==='INPUT')return;editCell(td,c,r,cfg)}},h('span',{class:'lbl'},c.l),h('span',null,cellView(c,r)));return td}));lv.append(row)};
   const order=k=>{const o=ord(k);return o||(()=>0)};
   const walk=(list,depth,path)=>{if(depth>=vs.group.length){list.forEach(drawRow);return}
@@ -2657,11 +2655,8 @@ function noteDlg(a,d0){const d=h('input',{type:'date',value:d0,id:'nt_d'}),t=h('
 
 /* ---------- copiar y pegar celdas (como Airtable/Excel) ---------- */
 const GRID={};let GS=null,gDrag=false,gUndo=[];
-const HOLD=new Map(),LEAVING=new Set();let holdT=null,holdPage='';
-/* Posting: marcar Done o Scheduled cierra la tarea, así que la fila sale sola (a los 2,5 s o al pasar a otra fila).
-   Solo se queda si se copia la celda de estado (Cmd/Ctrl+C), para pegarla en otras. */
-const CLOSED_ST=['Done','Scheduled'],CLOSING=new Map();const CLOSE_MS=2500;let holdCopy='',closeT=null;
-function closeFlush(ms){clearTimeout(closeT);closeT=setTimeout(()=>{if(!CLOSING.size)return;if(gBusy())return closeFlush(400);rerender()},ms)}const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
+const HOLD=new Map(),LEAVING=new Map();let holdT=null,holdPage='',HSEL=new Set();
+const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
 const gLv=key=>document.querySelector('.lv[data-key="'+CSS.escape(key)+'"]');
 const gRows=lv=>[...lv.querySelectorAll('.lrow[data-id]')];
 const gCols=lv=>{const r=lv.querySelector('.lrow[data-id]');return r?[...r.querySelectorAll(':is(.cell,.t)[data-k]')].map(c=>c.dataset.k):[]};
@@ -2675,7 +2670,7 @@ function gCells(){if(!GS)return [];const lv=gLv(GS.key);if(!lv)return [];const R
   const X=gRect();return X?X.ids.flatMap(id=>X.ks.map(k=>({id,k}))):[]}
 function rectCells(a,b){const lv=gLv(GS.key);if(!lv)return [];const R=gRows(lv).map(r=>r.dataset.id),K=gCols(lv);const r1=R.indexOf(a.id),r2=R.indexOf(b.id),c1=K.indexOf(a.k),c2=K.indexOf(b.k);if(r1<0||r2<0||c1<0||c2<0)return [];
   const out=[];for(let i=Math.min(r1,r2);i<=Math.max(r1,r2);i++)for(let j=Math.min(c1,c2);j<=Math.max(c1,c2);j++)out.push(pk(R[i],K[j]));return out}
-function paintSel(){document.querySelectorAll('.csel').forEach(x=>x.classList.remove('csel','ct','cb','cl','cr'));
+function paintSel(){HSEL=new Set(gCells().map(c=>c.id));document.querySelectorAll('.csel').forEach(x=>x.classList.remove('csel','ct','cb','cl','cr'));
   if(GS&&GS.picks){const lv=gLv(GS.key);if(!lv)return;GS.picks.forEach(p=>{const [id,k]=p.split('\t');const row=lv.querySelector('.lrow[data-id="'+CSS.escape(id)+'"]');const c=row&&row.querySelector(gq(k));if(c)c.classList.add('csel','ct','cb','cl','cr')});return}
   const R=gRect();if(!R)return;if(R.ids.length*R.ks.length<2)return;
   R.ids.forEach((id,i)=>{const row=R.lv.querySelector('.lrow[data-id="'+CSS.escape(id)+'"]');if(!row)return;R.ks.forEach((k,j)=>{const c=row.querySelector(gq(k));if(!c)return;c.classList.add('csel');if(!i)c.classList.add('ct');if(i===R.ids.length-1)c.classList.add('cb');if(!j)c.classList.add('cl');if(j===R.ks.length-1)c.classList.add('cr')})})}
@@ -2690,9 +2685,9 @@ document.addEventListener('mousedown',e=>{if(e.button!==0)return;const x=gCell(e
 document.addEventListener('mouseover',e=>{if(!gDrag||!GS||GS.picks)return;const x=gCell(e.target);if(!x||x.key!==GS.key)return;if(GS.b.id===x.id&&GS.b.k===x.k)return;GS.b={id:x.id,k:x.k};window.getSelection&&window.getSelection().removeAllRanges();paintSel()});
 document.addEventListener('mouseup',()=>{gDrag=false});
 /* recoloca las tablas cuya selección se ha soltado; espera para no romper un doble clic ni cerrar un desplegable abierto */
-function holdDue(){return [...LEAVING].some(k=>!GS||GS.key!==k)||[...CLOSING.keys()].some(id=>!GS||GS.a.id!==id)}
-function holdRelease(){if(holdCopy&&(!GS||GS.key!==holdCopy))holdCopy='';clearTimeout(holdT);if(!holdDue())return;holdT=setTimeout(()=>{if(gBusy())return holdRelease();if(holdDue())rerender()},450)}
-document.addEventListener('mouseup',()=>holdRelease());
+function holdDue(){return [...LEAVING].some(([k,ids])=>!GS||GS.key!==k||[...ids].some(id=>!HSEL.has(id)))}
+function holdRelease(){clearTimeout(holdT);if(!holdDue())return;holdT=setTimeout(()=>{if(gBusy())return holdRelease();if(holdDue())rerender()},450)}
+document.addEventListener('mouseup',()=>holdRelease());document.addEventListener('keyup',e=>{if(/^Arrow/.test(e.key))holdRelease()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!GS||gBusy()||document.querySelector('.csel'))return;GS=null;paintSel();document.querySelectorAll('.cell.cur').forEach(x=>x.classList.remove('cur'));st.cur=null;holdRelease()});
 const gTyping=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)};
 const gBusy=()=>gTyping()||popEl||longEl||$('#modal').classList.contains('on')||(typeof lbox!=='undefined'&&lbox)||(typeof filesEl!=='undefined'&&filesEl);
@@ -2721,7 +2716,6 @@ function gApply(key,cells){const g=GRID[key];if(!g||!cells.length)return 0;const
   if(undo.length){gUndo.push(undo);if(gUndo.length>30)gUndo.shift();rerender();setTimeout(paintSel,0)}
   const n=[...byRow.values()].reduce((x,p)=>x+Object.keys(p).length,0);toast(n+' celda'+(n===1?'':'s')+' actualizada'+(n===1?'':'s')+(skip?' · '+skip+' sin cambiar (bloqueada o valor no válido)':'')+' · Ctrl+Z para deshacer');return n}
 document.addEventListener('copy',e=>{if(gTyping()||!GS)return;const sel=window.getSelection&&String(window.getSelection());if(sel&&sel.trim()&&!document.querySelector('.csel'))return;
-  if(gCells().some(c=>c.k==='status')){holdCopy=GS.key;CLOSING.clear()}
   if(GS.picks){const cs=gCells();if(!cs.length)return;const rowsM=new Map();cs.forEach(c=>{if(!rowsM.has(c.id))rowsM.set(c.id,[]);rowsM.get(c.id).push(gRaw(GS.key,c.id,c.k))});const raw=[...rowsM.values()];
     const tsv=raw.map(r=>r.map(v=>gTsvCell(gText(v))).join('\t')).join('\n');e.clipboardData.setData('text/plain',tsv);e.preventDefault();GS.clip={tsv,raw};window.__gclip=GS.clip;toast(cs.length===1?'Celda copiada':cs.length+' celdas copiadas');return}
   const R=gRect();if(!R)return;
@@ -3602,7 +3596,7 @@ const crmLink=()=>pubOrigin()+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
-  {const p=st.route+'/'+(st.tab||'');if(p!==holdPage){holdPage=p;GS=null;HOLD.clear();CLOSING.clear();holdCopy=''}LEAVING.clear()}
+  {const p=st.route+'/'+(st.tab||'');if(p!==holdPage){holdPage=p;GS=null;HOLD.clear();HSEL=new Set()}LEAVING.clear()}
   if(VIEW_AS&&!$('#vabar'))document.body.append(h('div',{id:'vabar',role:'status',style:'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;background:#f5b301;color:#111;font:600 12px/1.2 system-ui,sans-serif;padding:6px 10px 6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;max-width:94vw;white-space:nowrap'},h('span',{style:'overflow:hidden;text-overflow:ellipsis'},'👁 Vista previa: '+(VIEW_AS.name||'')+' ('+roleLbl(VIEW_AS.role)+') · no se guarda nada'),h('button',{type:'button',style:'all:unset;cursor:pointer;font-weight:800;padding:0 4px','aria-label':'Cerrar vista previa',onclick:vaClose},'✕')));
   if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}try{setAppMeta()}catch(e){}}
   else if(APP_SLUG){const mm=rows('models').find(x=>mSlug(x)===APP_SLUG);if(mm)st.model=mm.id;st.route='modelapp'}
