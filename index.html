@@ -1656,6 +1656,10 @@ function listView(cfg,key,root){
      Al soltar la selección (clic fuera, Esc, otra tabla u otra página) la tabla se recoloca. */
   const hsig=JSON.stringify([vs.f,vs.group,vs.sort,cfg.global?'':st.model,cfg.holdSig||'']);const snap=HOLD.get(key);const held=!!(GS&&GS.key===key&&snap&&snap.sig===hsig);const moved=new Set();
   if(held){const nat=new Map(data.map(r=>[r.id,r]));const lk=[...vs.group,...vs.sort.map(s=>s.k)];const val=(r,k)=>{const c=byK[k];return JSON.stringify((c&&c.calc?c.calc(r):r[k])??null)};
+    if(cfg.col==='actions')snap.rows.forEach((old,id)=>{const cur=S.d[cfg.col].get(id);
+      if(!cur||!CLOSED_ST.includes(cur.status)||cur.status===old.status||holdCopy===key){CLOSING.delete(id);return}
+      if(!CLOSING.has(id))CLOSING.set(id,Date.now());const left=CLOSE_MS-(Date.now()-CLOSING.get(id));
+      if(left<=0||GS.a.id!==id){snap.rows.delete(id);CLOSING.delete(id)}else closeFlush(left+20)});
     snap.rows.forEach((old,id)=>{const cur=S.d[cfg.col].get(id);if(!cur)return;if(!nat.has(id)||lk.some(k=>val(old,k)!==val(cur,k)))moved.add(id)});
     data=data.map(r=>snap.rows.get(r.id)||r);snap.rows.forEach((old,id)=>{if(!nat.has(id)&&S.d[cfg.col].has(id))data.push(old)})}
   data.sort(cmp);
@@ -2653,7 +2657,11 @@ function noteDlg(a,d0){const d=h('input',{type:'date',value:d0,id:'nt_d'}),t=h('
 
 /* ---------- copiar y pegar celdas (como Airtable/Excel) ---------- */
 const GRID={};let GS=null,gDrag=false,gUndo=[];
-const HOLD=new Map(),LEAVING=new Set();let holdT=null,holdPage='';const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
+const HOLD=new Map(),LEAVING=new Set();let holdT=null,holdPage='';
+/* Posting: marcar Done o Scheduled cierra la tarea, así que la fila sale sola (a los 2,5 s o al pasar a otra fila).
+   Solo se queda si se copia la celda de estado (Cmd/Ctrl+C), para pegarla en otras. */
+const CLOSED_ST=['Done','Scheduled'],CLOSING=new Map();const CLOSE_MS=2500;let holdCopy='',closeT=null;
+function closeFlush(ms){clearTimeout(closeT);closeT=setTimeout(()=>{if(!CLOSING.size)return;if(gBusy())return closeFlush(400);rerender()},ms)}const gq=k=>':is(.cell,.t)[data-k="'+CSS.escape(k)+'"]';
 const gLv=key=>document.querySelector('.lv[data-key="'+CSS.escape(key)+'"]');
 const gRows=lv=>[...lv.querySelectorAll('.lrow[data-id]')];
 const gCols=lv=>{const r=lv.querySelector('.lrow[data-id]');return r?[...r.querySelectorAll(':is(.cell,.t)[data-k]')].map(c=>c.dataset.k):[]};
@@ -2682,7 +2690,8 @@ document.addEventListener('mousedown',e=>{if(e.button!==0)return;const x=gCell(e
 document.addEventListener('mouseover',e=>{if(!gDrag||!GS||GS.picks)return;const x=gCell(e.target);if(!x||x.key!==GS.key)return;if(GS.b.id===x.id&&GS.b.k===x.k)return;GS.b={id:x.id,k:x.k};window.getSelection&&window.getSelection().removeAllRanges();paintSel()});
 document.addEventListener('mouseup',()=>{gDrag=false});
 /* recoloca las tablas cuya selección se ha soltado; espera para no romper un doble clic ni cerrar un desplegable abierto */
-function holdRelease(){clearTimeout(holdT);if(![...LEAVING].some(k=>!GS||GS.key!==k))return;holdT=setTimeout(()=>{if(gBusy())return holdRelease();if([...LEAVING].some(k=>!GS||GS.key!==k))rerender()},450)}
+function holdDue(){return [...LEAVING].some(k=>!GS||GS.key!==k)||[...CLOSING.keys()].some(id=>!GS||GS.a.id!==id)}
+function holdRelease(){if(holdCopy&&(!GS||GS.key!==holdCopy))holdCopy='';clearTimeout(holdT);if(!holdDue())return;holdT=setTimeout(()=>{if(gBusy())return holdRelease();if(holdDue())rerender()},450)}
 document.addEventListener('mouseup',()=>holdRelease());
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!GS||gBusy()||document.querySelector('.csel'))return;GS=null;paintSel();document.querySelectorAll('.cell.cur').forEach(x=>x.classList.remove('cur'));st.cur=null;holdRelease()});
 const gTyping=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)};
@@ -2712,6 +2721,7 @@ function gApply(key,cells){const g=GRID[key];if(!g||!cells.length)return 0;const
   if(undo.length){gUndo.push(undo);if(gUndo.length>30)gUndo.shift();rerender();setTimeout(paintSel,0)}
   const n=[...byRow.values()].reduce((x,p)=>x+Object.keys(p).length,0);toast(n+' celda'+(n===1?'':'s')+' actualizada'+(n===1?'':'s')+(skip?' · '+skip+' sin cambiar (bloqueada o valor no válido)':'')+' · Ctrl+Z para deshacer');return n}
 document.addEventListener('copy',e=>{if(gTyping()||!GS)return;const sel=window.getSelection&&String(window.getSelection());if(sel&&sel.trim()&&!document.querySelector('.csel'))return;
+  if(gCells().some(c=>c.k==='status')){holdCopy=GS.key;CLOSING.clear()}
   if(GS.picks){const cs=gCells();if(!cs.length)return;const rowsM=new Map();cs.forEach(c=>{if(!rowsM.has(c.id))rowsM.set(c.id,[]);rowsM.get(c.id).push(gRaw(GS.key,c.id,c.k))});const raw=[...rowsM.values()];
     const tsv=raw.map(r=>r.map(v=>gTsvCell(gText(v))).join('\t')).join('\n');e.clipboardData.setData('text/plain',tsv);e.preventDefault();GS.clip={tsv,raw};window.__gclip=GS.clip;toast(cs.length===1?'Celda copiada':cs.length+' celdas copiadas');return}
   const R=gRect();if(!R)return;
@@ -3592,7 +3602,7 @@ const crmLink=()=>pubOrigin()+'/';
 const openSec=ls.get('crm:secs',{});
 function render(){
   applyLayout();
-  {const p=st.route+'/'+(st.tab||'');if(p!==holdPage){holdPage=p;GS=null;HOLD.clear()}LEAVING.clear()}
+  {const p=st.route+'/'+(st.tab||'');if(p!==holdPage){holdPage=p;GS=null;HOLD.clear();CLOSING.clear();holdCopy=''}LEAVING.clear()}
   if(VIEW_AS&&!$('#vabar'))document.body.append(h('div',{id:'vabar',role:'status',style:'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;background:#f5b301;color:#111;font:600 12px/1.2 system-ui,sans-serif;padding:6px 10px 6px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;max-width:94vw;white-space:nowrap'},h('span',{style:'overflow:hidden;text-overflow:ellipsis'},'👁 Vista previa: '+(VIEW_AS.name||'')+' ('+roleLbl(VIEW_AS.role)+') · no se guarda nada'),h('button',{type:'button',style:'all:unset;cursor:pointer;font-weight:800;padding:0 4px','aria-label':'Cerrar vista previa',onclick:vaClose},'✕')));
   if(S.role==='model'&&S.profile){st.route='modelapp';st.model=S.profile.model_id;const own=S.d.models.get(S.profile.model_id);if(own&&location.pathname!=='/app/'+mSlug(own)){try{history.replaceState(null,'','/app/'+mSlug(own)+location.search+location.hash)}catch(e){}}try{setAppMeta()}catch(e){}}
   else if(APP_SLUG){const mm=rows('models').find(x=>mSlug(x)===APP_SLUG);if(mm)st.model=mm.id;st.route='modelapp'}
