@@ -22,24 +22,28 @@ const T = {
 };
 
 const CLIENT = `(function(){'use strict';
-var C=JSON.parse(document.getElementById('lbc').textContent),tok=null,wait=[],busy=false,pend=null;
+var C=JSON.parse(document.getElementById('lbc').textContent),tok=null,wait=[],busy=false,pend=null,inter=false;
 function $(s){return document.querySelector(s)}
 function acked(){try{return sessionStorage.getItem('lb18')==='1'}catch(e){return false}}
 function ack(){try{sessionStorage.setItem('lb18','1')}catch(e){}}
 window.lbTs=function(){try{turnstile.render('#ts',{sitekey:C.site,appearance:'interaction-only',
  callback:function(t){tok=t;wait.splice(0).forEach(function(f){f(t)})},
  'expired-callback':function(){tok=null},'error-callback':function(){return true},
- 'before-interactive-callback':function(){$('#tsw').hidden=false}})}catch(e){}};
+ 'before-interactive-callback':function(){inter=true;if(document.body.classList.contains('going'))$('#tsw').hidden=false}})}catch(e){}};
 function ts(ms){if(!C.site)return Promise.resolve(null);if(tok)return Promise.resolve(tok);
  return new Promise(function(r){wait.push(r);setTimeout(function(){r(null)},ms)})}
 function tab(){if(C.app)return null;var w=null;try{w=window.open('','_blank');if(w){w.opener=null;try{var d=w.document;d.title=C.open;d.documentElement.style.background='#141416';d.body.style.cssText='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#141416;color:#fff;font:600 17px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';d.body.textContent=C.open}catch(e){}}}catch(e){w=null}return w}
-function unveil(){var g=$('#going');if(g)g.remove();document.body.classList.remove('going')}
-function go(a,same){if(busy)return;busy=true;a.classList.add('busy');var g=a.getAttribute('data-g')==='1',w=same?null:tab();
- if(g&&!tok&&!$('#tsw').hidden)try{$('#tsw').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
+function unveil(){var g=$('#going');if(g)g.remove();document.body.classList.remove('going');var w=$('#tsw');if(w)w.hidden=true}
+function veil(){if(!$('#going')){var g=document.createElement('div'),s=document.createElement('div'),p=document.createElement('p'),q=document.createElement('p');g.id='going';g.setAttribute('role','status');g.setAttribute('aria-live','polite');
+ s.className='spin';s.setAttribute('aria-hidden','true');p.className='gt';p.textContent=C.open;q.className='gp';q.textContent=C.openP;g.appendChild(s);g.appendChild(p);g.appendChild(q);document.body.insertBefore(g,document.body.firstChild)}
+ document.body.classList.add('going');if(inter)$('#tsw').hidden=false}
+function go(a,same){if(busy)return;busy=true;a.classList.add('busy');var g=a.getAttribute('data-g')==='1';
+ if(g&&C.site&&!tok&&!same){same=true;veil()}
+ var w=same?null:tab();
  ts(g?($('#tsw').hidden?(same?25000:8000):90000):0).then(function(t){var h=a.getAttribute('href');
   if(t&&g){h+='?c='+encodeURIComponent(t);tok=null;try{turnstile.reset('#ts')}catch(e){}}
   var nw=false;if(w&&!w.closed){try{w.location.replace(h);nw=true}catch(e){try{w.close()}catch(x){}}}
-  if(!nw)location.href=h;setTimeout(function(){busy=false;a.classList.remove('busy')},nw?800:4000)})}
+  if(!nw)location.href=h;setTimeout(function(){busy=false;a.classList.remove('busy')},nw?800:4000);if(same&&!C.go)setTimeout(unveil,10000)})}
 function sheet(id,show){var s=$(id);if(s)s.hidden=!show}
 function escapeApp(a){var url=location.origin+location.pathname+'?go='+encodeURIComponent(a.getAttribute('data-id'))+'&e=1',
  s=url.replace(/^https?:\\/\\//,''),x;
@@ -61,7 +65,7 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)r
  if(t.closest('[data-here]')){sheet('#help',false);if(pend)go(pend);return}
  if(t.closest('[data-exit]')){if(history.length>1)history.back();else location.replace('about:blank')}});
 window.addEventListener('pageshow',function(e){if(e.persisted){unveil();busy=false;var b=document.querySelector('a.busy');if(b)b.classList.remove('busy')}});
-if(C.go){try{history.replaceState(null,'',location.pathname)}catch(e){}var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();go(a,true);setTimeout(unveil,30000)}else unveil()}
+if(C.go){try{history.replaceState(null,'',location.pathname)}catch(e){}var a=document.querySelector('a[data-go][data-id="'+C.go+'"]');if(a){ack();if(inter)$('#tsw').hidden=false;go(a,true);setTimeout(unveil,30000)}else unveil()}
 })();`;
 
 // img:<ruta> → /i/<ruta> (servida desde el dominio de la modelo)
@@ -131,7 +135,7 @@ ${page.buttons.map(btn).join('\n')}
   }
   const help = `<div class="sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="gate"><h2 id="helpT">${esc(t.helpT)}</h2><p>${esc(t.helpP)}</p>
 <button class="btn" type="button" data-retry>${esc(t.retry)}</button><button class="btn sec" type="button" data-here>${esc(t.here)}</button></div></div>`;
-  const conf = JSON.stringify({ site: tsSite || '', escape: !!page.escape, app: c.app, os: c.os, go: goId || null, open: t.opening }).replace(/</g, '\\u003c');
+  const conf = JSON.stringify({ site: tsSite || '', escape: !!page.escape, app: c.app, os: c.os, go: goId || null, open: t.opening, openP: t.openingP }).replace(/</g, '\\u003c');
   const title = direct ? (lang === 'es' ? 'Solo adultos' : 'Adults only') : (page.name || '');
   const bodyCls = [card ? 'pf' : warm && !direct ? 'warm' : '', goId ? 'going' : ''].filter(Boolean).join(' ');
   // Las fotos que se ven primero se piden antes que nada (sin esperar al CSS)
@@ -141,7 +145,7 @@ ${page.buttons.map(btn).join('\n')}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <title>${esc(title)}</title><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${ogRaw ? `<meta property="og:image" content="${esc(imgSrc(ogRaw, 'https://' + host))}">${page.og_auto && ogRaw === page.og_auto && page.og_w && page.og_h ? `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="${page.og_w}"><meta property="og:image:height" content="${page.og_h}">` : ''}<meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:card" content="summary_large_image">` : ''}
-${preload}<style>${CSS}</style></head><body${bodyCls ? ` class="${bodyCls}"` : ''}>
+${preload}${tsSite ? '<link rel="preconnect" href="https://challenges.cloudflare.com">' : ''}<style>${CSS}</style></head><body${bodyCls ? ` class="${bodyCls}"` : ''}>
 ${goId ? `<div id="going" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p class="gt">${esc(t.opening)}</p><p class="gp">${esc(t.openingP)}</p></div>` : ''}${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
 <script>${CLIENT}</script>
