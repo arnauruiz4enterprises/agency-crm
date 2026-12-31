@@ -145,7 +145,7 @@ ${page.buttons.map(btn).join('\n')}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <title>${esc(title)}</title><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${ogRaw ? `<meta property="og:image" content="${esc(imgSrc(ogRaw, 'https://' + host))}">${page.og_auto && ogRaw === page.og_auto && page.og_w && page.og_h ? `<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="${page.og_w}"><meta property="og:image:height" content="${page.og_h}">` : ''}<meta property="og:image:alt" content="${esc(title)}"><meta name="twitter:card" content="summary_large_image">` : ''}
-${preload}${tsSite ? '<link rel="preconnect" href="https://challenges.cloudflare.com">' : ''}<style>${CSS}</style></head><body${bodyCls ? ` class="${bodyCls}"` : ''}>
+${preload}${tsSite ? '<link rel="preconnect" href="https://challenges.cloudflare.com">' : ''}<style>${CSS}body.going main{position:static;z-index:auto}</style></head><body${bodyCls ? ` class="${bodyCls}"` : ''}>
 ${goId ? `<div id="going" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p class="gt">${esc(t.opening)}</p><p class="gp">${esc(t.openingP)}</p></div>` : ''}${body}${help}
 <script type="application/json" id="lbc">${conf}</script>
 <script>${CLIENT}</script>
