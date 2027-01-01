@@ -714,7 +714,7 @@ const O={
  post_via:{'Manual':'#cccccc','Zernio':'#8b46ff'},
  action_type:{'Post Reel':'#2d7ff9','Post Story':'#18bfff','Health Check':'#20c933','Reach Update':'#fcb400','Post':'#9cc7ff','Story':'#d0f0fd','Suspension Fix':'#f82b60','Warm Up':'#fcb400','Funnel Fix':'#8b46ff'},
  var_status:{'Approved':'#fcb400','Posted':'#20c933'},
- reasoning:{'No content available':'#f82b60','Missed Posting':'#ff6f2c','Account Suspended':'#f82b60','Cooling Down':'#2d7ff9','Login Issue':'#cccccc','No Content Ready':'#ffd66e','Technical Issue':'#ff6f2c','Shadowban':'#ba1e45','Other':'#444444'},
+ reasoning:{'No content available':'#f82b60','Bad Content':'#8b46ff','Missed Posting':'#ff6f2c','Account Suspended':'#f82b60','Cooling Down':'#2d7ff9','Login Issue':'#cccccc','No Content Ready':'#ffd66e','Technical Issue':'#ff6f2c','Shadowban':'#ba1e45','Other':'#444444'},
  zernio:{'Connected':'#20c933','Reconnect Soon':'#d0f0fd','Disconnected':'#fcb400','Error':'#f82b60','Not Found':'#444444'},
  verification:{'Verified':'#20c933','Pending':'#ffd66e','Rejected':'#f82b60'},
  cloaking:{'On':'#20c933','Off':'#444444'},
@@ -2050,7 +2050,7 @@ document.addEventListener('keydown',e=>{if(st.route!=='content'||st.tab!=='revie
 /* ===== Posteo IG (beta): tareas manuales de Instagram agrupadas por cuenta, descarga en bloque con nombre de cuenta y cierre pegando el link ===== */
 const ip={kind:'',sel:new Set(),days:0};
 const IP_CLOSED=['Done','Posted','Not Done','Cancelled','Unable to Complete'];const ipClosed=t=>IP_CLOSED.includes(t.status);
-const IP_REASONS=['No content available','Missed Posting','Account Suspended','Cooling Down'];
+const IP_REASONS=['No content available','Bad Content','Missed Posting','Account Suspended','Cooling Down'];
 const IP_TR='#e8890c';
 const IPCOL=['#8b46ff','#1d9e75','#e5484d','#2d7ff9','#d97706','#d4537e','#0f766e','#7c3aed','#b45309','#0369a1'];
 const ipDlKey=()=>'crm:igdl:'+today();
